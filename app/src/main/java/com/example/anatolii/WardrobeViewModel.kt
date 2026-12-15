@@ -1,0 +1,209 @@
+package com.example.anatolii
+
+import android.app.Application
+import android.database.sqlite.SQLiteException
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONException
+
+sealed interface LoadState<out T> {
+    data object Idle : LoadState<Nothing>
+    data object Loading : LoadState<Nothing>
+    data class Success<T>(val value: T) : LoadState<T>
+    data class Error(val message: String) : LoadState<Nothing>
+}
+
+class WardrobeViewModel(application: Application) : AndroidViewModel(application) {
+    private val store = WardrobeStore(application)
+    private val api = WardrobeApi(BuildConfig.BACKEND_URL)
+    private var lookupJob: Job? = null
+    private var weatherJob: Job? = null
+    private var recommendationJob: Job? = null
+
+    var wardrobe by mutableStateOf<LoadState<List<WardrobeItem>>>(LoadState.Loading)
+        private set
+    var storageError by mutableStateOf<String?>(null)
+        private set
+    var saving by mutableStateOf(false)
+        private set
+    var cityQuery by mutableStateOf("")
+        private set
+    var matches by mutableStateOf<LoadState<List<Location>>>(LoadState.Idle)
+        private set
+    var location by mutableStateOf<Location?>(null)
+        private set
+    var weather by mutableStateOf<LoadState<Weather>>(LoadState.Idle)
+        private set
+    var purpose by mutableStateOf(Purpose.WORK)
+        private set
+    var customPurpose by mutableStateOf("")
+        private set
+    var recommendation by mutableStateOf<LoadState<Recommendation>>(LoadState.Idle)
+        private set
+
+    init {
+        refreshWardrobe()
+    }
+
+    fun refreshWardrobe() {
+        wardrobe = LoadState.Loading
+        viewModelScope.launch {
+            wardrobe = try {
+                LoadState.Success(withContext(Dispatchers.IO) { store.list() })
+            } catch (_: SQLiteException) {
+                LoadState.Error("Не вдалося відкрити гардероб. Спробуйте ще раз.")
+            }
+        }
+    }
+
+    fun saveItem(draft: ItemDraft, existing: WardrobeItem?, onSaved: () -> Unit) {
+        val item = if (existing == null) draft.toItem() else draft.toItem(existing.id)
+        if (item == null) {
+            storageError = "Вкажіть назву та колір. Максимум — 80 символів у полі."
+            return
+        }
+        if (existing == null && (wardrobe as? LoadState.Success)?.value.orEmpty().size >= 100) {
+            storageError = "У гардеробі може бути до 100 речей."
+            return
+        }
+        changeWardrobe(onSaved) { store.save(item, isNew = existing == null) }
+    }
+
+    fun deleteItem(item: WardrobeItem, onDeleted: () -> Unit) {
+        changeWardrobe(onDeleted) { store.delete(item.id) }
+    }
+
+    fun clearStorageError() {
+        storageError = null
+    }
+
+    private fun changeWardrobe(onChanged: () -> Unit, change: () -> Unit) {
+        if (saving) return
+        saving = true
+        storageError = null
+        viewModelScope.launch {
+            try {
+                wardrobe = LoadState.Success(withContext(Dispatchers.IO) { store.changeAndList(change) })
+                clearRecommendation()
+                onChanged()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: RuntimeException) {
+                storageError = "Не вдалося змінити гардероб. Спробуйте ще раз."
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun updateCity(text: String) {
+        if (text == cityQuery) return
+        cityQuery = text
+        lookupJob?.cancel()
+        weatherJob?.cancel()
+        matches = LoadState.Idle
+        weather = LoadState.Idle
+        location = null
+        clearRecommendation()
+    }
+
+    fun searchCity() {
+        if (matches == LoadState.Loading) return
+        val input = cityQuery.trim()
+        if (input.length !in 2..80) {
+            matches = LoadState.Error("Введіть назву міста від 2 до 80 символів.")
+            return
+        }
+        matches = LoadState.Loading
+        lookupJob = viewModelScope.launch {
+            matches = fetch { api.search(input) }
+        }
+    }
+
+    fun selectCity(selected: Location) {
+        if (selected != location) {
+            clearRecommendation()
+            weather = LoadState.Idle
+        }
+        location = selected
+        matches = LoadState.Idle
+        refreshWeather()
+    }
+
+    fun refreshWeather() {
+        val selected = location ?: return
+        if (weather == LoadState.Loading) return
+        weather = LoadState.Loading
+        weatherJob?.cancel()
+        weatherJob = viewModelScope.launch {
+            weather = fetch { api.weather(selected) }
+        }
+    }
+
+    fun selectPurpose(selected: Purpose) {
+        if (selected == purpose) return
+        purpose = selected
+        clearRecommendation()
+    }
+
+    fun updateCustomPurpose(value: String) {
+        customPurpose = value
+        clearRecommendation()
+    }
+
+    fun recommend() {
+        if (recommendation == LoadState.Loading || saving) return
+        val city = location
+        val items = (wardrobe as? LoadState.Success)?.value.orEmpty()
+        val occasion = if (purpose == Purpose.OTHER) customPurpose.trim() else purpose.label
+        val inputError = when {
+            city == null -> "Спочатку знайдіть і оберіть місто."
+            occasion.length !in 1..80 -> "Вкажіть мету виходу до 80 символів."
+            items.isEmpty() -> "Додайте хоча б одну річ у гардероб."
+            else -> null
+        }
+        if (inputError != null || city == null) {
+            recommendation = LoadState.Error(inputError.orEmpty())
+            return
+        }
+        recommendation = LoadState.Loading
+        recommendationJob = viewModelScope.launch {
+            val result = fetch { api.recommend(city, occasion, items) }
+            if (result is LoadState.Success) {
+                weatherJob?.cancel()
+                weather = LoadState.Success(result.value.weather)
+            }
+            recommendation = result
+        }
+    }
+
+    private fun clearRecommendation() {
+        recommendationJob?.cancel()
+        recommendation = LoadState.Idle
+    }
+
+    private suspend fun <T> fetch(action: () -> T): LoadState<T> = try {
+        LoadState.Success(withContext(Dispatchers.IO) { action() })
+    } catch (failure: ApiFailure) {
+        LoadState.Error(when (failure.code) {
+            "network_unavailable" -> "Немає з’єднання із сервером. Перевірте мережу та спробуйте ще раз."
+            "backend_not_configured" -> "Адресу сервера не задано для цієї збірки."
+            "invalid_input" -> "Сервер відхилив дані. Перевірте гардероб, місто й мету."
+            "weather_unavailable" -> "Погодний сервіс тимчасово недоступний."
+            "weather_invalid_response" -> "Погодний сервіс повернув некоректні дані."
+            "ai_unavailable" -> "AI-стиліст тимчасово недоступний."
+            "ai_invalid_response" -> "AI-стиліст повернув некоректну рекомендацію."
+            else -> "Запит до сервера не виконано. Спробуйте ще раз."
+        })
+    } catch (_: JSONException) {
+        LoadState.Error("Сервер повернув некоректні дані. Спробуйте ще раз.")
+    }
+}
