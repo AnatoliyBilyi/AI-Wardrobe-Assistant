@@ -1,0 +1,31 @@
+*.iml
+.gradle
+/local.properties
+/.idea/
+/.kotlin/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Local course materials and preparation copies
+/Various file/
+/Development_Kit_Reference/
+/New_Educational_Project/
+/New_Educational_Project.zip
+/AI-Wardrobe-Assistant.zip
+
+# Local builds, environments and credentials
+**/build/
+.venv/
+__pycache__/
+.env
+.env.*
+!.env.example
+*.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties
