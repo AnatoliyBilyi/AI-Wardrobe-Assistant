@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -6,7 +7,7 @@ from fastapi.testclient import TestClient
 from backend.main import app
 from backend.schemas import Outfit
 from backend.services import ServiceError
-from backend.tests.test_services import INPUT, WEATHER
+from backend.tests.test_services import INPUT, WEATHER, ai_response, outfit_json
 
 
 class ApiTests(unittest.TestCase):
@@ -19,7 +20,11 @@ class ApiTests(unittest.TestCase):
     def test_health_and_openapi(self):
         self.assertEqual(self.client.get("/health").json(), {"status": "ok"})
         self.assertEqual(self.client.get("/docs").status_code, 200)
-        self.assertIn("/recommendations", self.client.get("/openapi.json").json()["paths"])
+        spec = self.client.get("/openapi.json").json()
+        self.assertIn("/recommendations", spec["paths"])
+        schema = spec["components"]["schemas"]["RecommendationRequest"]
+        self.assertIn("excluded_item_id", schema["properties"])
+        self.assertNotIn("excluded_item_id", schema["required"])
 
     def test_empty_and_malformed_requests(self):
         for response in (self.client.post("/recommendations", json={}),
@@ -31,15 +36,66 @@ class ApiTests(unittest.TestCase):
 
     def test_success_and_retry_after_controlled_ai_error(self):
         model_response = Outfit(status="success", item_ids=["sweater", "jeans", "boots"], reason_codes=["weather"])
+        legacy_body = INPUT.model_dump(exclude_none=True)
         with patch("backend.services.get_weather", return_value=WEATHER), \
                 patch("backend.services.get_outfit", side_effect=[ServiceError(503, "ai_unavailable"), model_response]):
-            failure = self.client.post("/recommendations", json=INPUT.model_dump())
-            recovered = self.client.post("/recommendations", json=INPUT.model_dump())
+            failure = self.client.post("/recommendations", json=legacy_body)
+            recovered = self.client.post("/recommendations", json=legacy_body)
         self.assertEqual(failure.status_code, 503)
         self.assertEqual(failure.json(), {"code": "ai_unavailable"})
         self.assertEqual(recovered.status_code, 200)
         self.assertEqual(recovered.json()["item_ids"], model_response.item_ids)
         self.assertEqual(recovered.json()["weather"]["source"], "Open-Meteo")
+
+    def test_exclusion_filters_candidates_and_rejects_forbidden_ai_result(self):
+        responses = [
+            ai_response(outfit_json("sweater", "jeans", "boots")),
+            ai_response(outfit_json("sweater", "jeans", "boots", "coat")),
+        ]
+        with (
+            patch("backend.services.get_weather", return_value=WEATHER),
+            patch("backend.services.get_groq_api_key", return_value="fixture"),
+            patch("backend.services.request_groq", side_effect=responses) as groq,
+        ):
+            body = dict(INPUT.model_dump(), excluded_item_id="coat")
+            accepted = self.client.post("/recommendations", json=body)
+            rejected = self.client.post("/recommendations", json=body)
+        self.assertEqual(accepted.status_code, 200)
+        self.assertEqual(accepted.json()["item_ids"], ["sweater", "jeans", "boots"])
+        self.assertEqual(accepted.json()["weather"], WEATHER.model_dump())
+        self.assertEqual((rejected.status_code, rejected.json()), (502, {"code": "ai_invalid_response"}))
+        for call in groq.call_args_list:
+            messages = call.kwargs["payload"]["messages"]
+            context = json.loads(messages[1]["content"])
+            self.assertEqual(context["excluded_item_id"], "coat")
+            self.assertNotIn("coat", [item["id"] for item in context["wardrobe"]])
+            self.assertIn("Never return excluded_item_id", messages[0]["content"])
+
+    def test_invalid_excluded_id_is_rejected_before_weather_and_groq(self):
+        with (
+            patch("backend.services.get_weather") as weather,
+            patch("backend.services.request_groq") as groq,
+        ):
+            for excluded in ("absent", "", ["coat", "boots"]):
+                with self.subTest(excluded=excluded):
+                    body = dict(INPUT.model_dump(), excluded_item_id=excluded)
+                    response = self.client.post("/recommendations", json=body)
+                    self.assertEqual((response.status_code, response.json()), (422, {"code": "invalid_input"}))
+        weather.assert_not_called()
+        groq.assert_not_called()
+
+    def test_excluding_only_shoes_returns_no_outfit_with_weather_without_groq(self):
+        with (
+            patch("backend.services.get_weather", return_value=WEATHER),
+            patch("backend.services.request_groq") as groq,
+        ):
+            body = dict(INPUT.model_dump(), excluded_item_id="boots")
+            response = self.client.post("/recommendations", json=body)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            "status": "no_suitable_outfit", "item_ids": [], "reason_codes": [], "weather": WEATHER.model_dump(),
+        })
+        groq.assert_not_called()
 
     def test_bad_provider_response_and_outage(self):
         for status, code in ((502, "ai_invalid_response"), (503, "weather_unavailable")):

@@ -7,8 +7,9 @@ plugins {
 
 val configuredBackendUrl = providers.gradleProperty("WARDROBE_BACKEND_URL")
     .orElse(providers.environmentVariable("WARDROBE_BACKEND_URL"))
-    .orNull
-val backendUri = configuredBackendUrl?.let { rawUrl ->
+    .orElse("https://ai-wardrobe-assistant-fi8y.onrender.com/")
+    .get()
+val backendUri = configuredBackendUrl.let { rawUrl ->
     val uri = URI(rawUrl.trim().trimEnd('/') + "/")
     require(uri.scheme in setOf("http", "https") && uri.host != null &&
         uri.userInfo == null && uri.query == null && uri.fragment == null) {
@@ -35,10 +36,10 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "BACKEND_URL", "\"${backendUri ?: "http://127.0.0.1:8000/"}\"")
+            buildConfigField("String", "BACKEND_URL", "\"$backendUri\"")
         }
         release {
-            val httpsBackend = backendUri?.takeIf { it.scheme == "https" }
+            val httpsBackend = backendUri.takeIf { it.scheme == "https" }
             buildConfigField("String", "BACKEND_URL", "\"${httpsBackend ?: ""}\"")
             optimization {
                 enable = false

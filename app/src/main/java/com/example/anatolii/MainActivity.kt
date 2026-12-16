@@ -48,6 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
@@ -254,7 +256,7 @@ private fun RecommendationContent(model: WardrobeViewModel) {
     when (val result = model.recommendation) {
         LoadState.Idle -> Unit
         LoadState.Loading -> Loading("Підбираємо речі під погоду й мету…")
-        is LoadState.Error -> ErrorPanel(result.message, model::recommend)
+        is LoadState.Error -> ErrorPanel(result.message, model::retryRecommendation)
         is LoadState.Success -> Panel {
             if (result.value.items.isEmpty()) {
                 Heading("Придатного комплекту немає")
@@ -262,7 +264,15 @@ private fun RecommendationContent(model: WardrobeViewModel) {
             } else {
                 Heading("Ваш комплект")
                 result.value.items.forEach { item ->
-                    Text("${item.category.label} · ${item.name}", style = MaterialTheme.typography.bodyLarge)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${item.category.label} · ${item.name}", Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyLarge)
+                        TextButton(
+                            modifier = Modifier.semantics { contentDescription = "Підібрати без: ${item.name}" },
+                            enabled = !model.saving,
+                            onClick = { model.recommendWithout(item.id) }
+                        ) { Text("Без цієї речі") }
+                    }
                 }
                 Text(result.value.reasons.joinToString(" · ") { reasonLabel(it) }, style = MaterialTheme.typography.bodyMedium)
             }

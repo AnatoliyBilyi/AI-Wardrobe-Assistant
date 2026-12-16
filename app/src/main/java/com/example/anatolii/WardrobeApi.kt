@@ -93,14 +93,15 @@ class WardrobeApi(baseUrl: String) {
     fun weather(location: Location): Weather =
         parseWeather(JSONObject(execute(requireRoutes().weather(location.name, location.latitude, location.longitude))))
 
-    fun recommend(location: Location, purpose: String, items: List<WardrobeItem>): Recommendation {
+    fun recommend(location: Location, purpose: String, items: List<WardrobeItem>, excludedItemId: String?): Recommendation {
         val wardrobe = JSONArray()
         items.forEach { item ->
             wardrobe.put(JSONObject().put("id", item.id).put("category", item.category.code)
                 .put("color", item.color).put("warmth", item.warmth.code).put("use", item.use))
         }
         val body = JSONObject().put("location", location.toJson()).put("purpose", purpose).put("wardrobe", wardrobe)
-        return parseRecommendation(execute(requireRoutes().recommend(body.toString().toRequestBody(JSON))), items)
+        if (excludedItemId != null) body.put("excluded_item_id", excludedItemId)
+        return parseRecommendation(execute(requireRoutes().recommend(body.toString().toRequestBody(JSON))), items, excludedItemId)
     }
 
     private fun requireRoutes() = routes ?: throw ApiFailure("backend_not_configured")
@@ -124,10 +125,11 @@ class WardrobeApi(baseUrl: String) {
         private val LOCAL_TIME = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}""")
         private val KNOWN_REASONS = setOf("weather", "purpose", "color", "layering", "trend")
 
-        internal fun parseRecommendation(json: String, items: List<WardrobeItem>): Recommendation {
+        internal fun parseRecommendation(json: String, items: List<WardrobeItem>, excludedItemId: String? = null): Recommendation {
             val response = JSONObject(json)
             val weather = parseWeather(response.getJSONObject("weather"))
             val ids = response.strings("item_ids")
+            if (excludedItemId != null && excludedItemId in ids) throw JSONException("Excluded outfit item")
             val reasons = response.strings("reason_codes")
             if (ids.size != ids.toSet().size || reasons.size != reasons.toSet().size || !KNOWN_REASONS.containsAll(reasons)) {
                 throw JSONException("Invalid outfit IDs or reasons")

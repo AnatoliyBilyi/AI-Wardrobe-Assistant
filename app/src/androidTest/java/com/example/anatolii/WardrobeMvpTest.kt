@@ -56,5 +56,10 @@ class WardrobeMvpTest {
         assertThrows(JSONException::class.java) {
             WardrobeApi.parseRecommendation(valid.replace("\"shoes\"", "\"absent\""), items)
         }
+        val alternate = items[0].copy(id = "alternate")
+        assertThrows(JSONException::class.java) { WardrobeApi.parseRecommendation(valid, items + alternate, "top") }
+        val replaced = valid.replace("\"top\"", "\"alternate\"")
+        assertEquals(listOf(alternate, items[1], items[2]),
+            WardrobeApi.parseRecommendation(replaced, items + alternate, "top").items)
     }
 }

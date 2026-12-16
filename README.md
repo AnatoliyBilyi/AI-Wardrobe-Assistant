@@ -1,6 +1,6 @@
 # AI Wardrobe Assistant
 
-Навчальний Android-проєкт у галузі «Торгівля», напрям «Одяг і мода». MVP ЛР2 дає змогу зберігати власні речі, обрати місто й мету виходу та запросити один комплект із наявного гардероба. FastAPI отримує погоду від Open-Meteo, передає контекст у Groq й перевіряє повернуті ID.
+Навчальний Android-проєкт у галузі «Торгівля», напрям «Одяг і мода». Застосунок дає змогу зберігати власні речі, обрати місто й мету виходу та запросити комплект із наявного гардероба. FastAPI отримує погоду від Open-Meteo, передає контекст у Groq й перевіряє повернуті ID. У ЛР3 з готового комплекту можна виключити одну річ під час повторного підбору.
 
 ## Локальний backend
 
@@ -19,7 +19,9 @@ Swagger UI відкривається за `http://127.0.0.1:8000/docs`. `GET /h
 
 ## Render Web Service
 
-Після погодженої публікації backend у `main` відкрий Render Dashboard → **New → Web Service**. Підключи репозиторій `AnatoliyBilyi/AI-Wardrobe-Assistant` і обери гілку `main`. Задай параметри вручну. [FastAPI на Render](https://render.com/docs/deploy-fastapi)
+Android за замовчуванням використовує `https://ai-wardrobe-assistant-fi8y.onrender.com/`. Перевірити сервіс можна через [health check](https://ai-wardrobe-assistant-fi8y.onrender.com/health) або [Swagger UI](https://ai-wardrobe-assistant-fi8y.onrender.com/docs).
+
+Для відтворення розгортання відкрий Render Dashboard → **New → Web Service**, підключи `AnatoliyBilyi/AI-Wardrobe-Assistant` і обери гілку `main`. [FastAPI на Render](https://render.com/docs/deploy-fastapi)
 
 | Налаштування | Значення |
 | --- | --- |
@@ -39,23 +41,24 @@ Swagger UI відкривається за `http://127.0.0.1:8000/docs`. `GET /h
 
 Swagger UI й API використовують той самий origin. Android звертається до backend через Retrofit/OkHttp. Для цих клієнтів окремий дозвіл CORS не потрібен. [CORS у FastAPI](https://fastapi.tiangolo.com/tutorial/cors/)
 
-Для збірки на телефон заміни приклад адреси на HTTPS URL свого сервісу та встанови APK.
+Для запуску з чинним Render збери APK, встанови його на телефон і відкрий застосунок. Телефону потрібен доступ до інтернету.
 
 ```powershell
-.\gradlew.bat '-PWARDROBE_BACKEND_URL=https://your-service.onrender.com/' :app:assembleDebug
+.\gradlew.bat :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.example.anatolii/.MainActivity
 ```
 
 ## Android
 
-Відкрий корінь в Android Studio. Використай JDK 25 для Gradle та Android SDK Platform 37. Збірка Debug за замовчуванням використовує `http://127.0.0.1:8000/` на пристрої. APK з’являється в `app/build/outputs/apk/debug/app-debug.apk`.
+Відкрий корінь в Android Studio. Використай JDK 25 для Gradle та Android SDK Platform 37. APK з’являється в `app/build/outputs/apk/debug/app-debug.apk`. Адресу можна перевизначити параметром `-PWARDROBE_BACKEND_URL` або однойменною змінною середовища.
 
-Для фізичного пристрою з USB debugging запусти backend як вище та виконай у другому PowerShell. Якщо під’єднано кілька пристроїв, вибери телефон через `adb -s <serial>`.
+Для локальної розробки запусти FastAPI за інструкцією вище та збери Debug із локальною адресою. Якщо під’єднано кілька пристроїв, вибери телефон через `adb -s <serial>`.
 
 ```powershell
 adb devices -l
 adb reverse tcp:8000 tcp:8000
-.\gradlew.bat :app:assembleDebug
+.\gradlew.bat '-PWARDROBE_BACKEND_URL=http://127.0.0.1:8000/' :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.example.anatolii/.MainActivity
 ```
@@ -63,6 +66,8 @@ adb shell am start -n com.example.anatolii/.MainActivity
 З емулятором можна також використати `adb reverse` або зібрати Debug з параметром `-PWARDROBE_BACKEND_URL=http://10.0.2.2:8000/`. Альтернатива для довіреної локальної мережі — bind Uvicorn на `0.0.0.0` і передача LAN-адреси комп’ютера в `WARDROBE_BACKEND_URL`. Для Release адреса задається через HTTPS. HTTP дозволений лише в Debug. Дозвіл Android — `INTERNET`. Місто вводиться вручну. [Мережа емулятора](https://developer.android.com/studio/run/emulator-networking)
 
 Додай верх, низ, взуття й за потреби верхній одяг. У розділі «Підбір образу» знайди місто, обери збіг і мету, тоді натисни «Підібрати образ». У результаті буде поточна погода й назви рекомендованих речей або повідомлення про відсутність придатного комплекту.
+
+Для ЛР3 використай локальну збірку та оновлений FastAPI за командами вище. У готовому комплекті натисни **«Без цієї речі»** біля потрібної позиції. Річ залишається в гардеробі. Після тимчасової помилки «Спробувати ще раз» повторює підбір із тим самим виключенням. «Підібрати образ» починає звичайний підбір. Розгорнутий backend ЛР2 приймає звичайні запити, а нове поле потребує публікації та розгортання backend ЛР3. [Перевірки ЛР3](docs/testing/testing.md#перевірка-лр3)
 
 - [HTTP-контракт і приклади](docs/architecture/api-contract.md)
 - [Архітектура](docs/architecture/architecture.md) · [Межі](docs/project/known-limitations.md)

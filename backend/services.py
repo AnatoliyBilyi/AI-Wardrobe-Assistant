@@ -17,7 +17,7 @@ from .config import (
     get_groq_api_key,
     get_setting,
 )
-from .schemas import Location, Outfit, RecommendationRequest, Weather
+from .schemas import Location, Outfit, RecommendationRequest, WardrobeItem, Weather
 
 
 logger = logging.getLogger(__name__)
@@ -162,6 +162,13 @@ def trend_hints(purpose: str, weather: Weather) -> list[str]:
 
 
 def get_outfit(data: RecommendationRequest, weather: Weather) -> Outfit:
+    candidates = data.wardrobe
+    if data.excluded_item_id is not None:
+        candidates = [item for item in candidates if item.id != data.excluded_item_id]
+        categories = {item.category for item in candidates}
+        if "shoes" not in categories or not ("one_piece" in categories or {"top", "bottom"} <= categories):
+            return Outfit(status="no_suitable_outfit", item_ids=[], reason_codes=[])
+
     key = get_groq_api_key()
     if not key:
         raise ServiceError(503, "ai_unavailable")
@@ -170,16 +177,20 @@ def get_outfit(data: RecommendationRequest, weather: Weather) -> Outfit:
     context = {
         "purpose": data.purpose,
         "weather": {"temperature_c": weather.temperature_c, "weather_code": weather.weather_code},
-        "wardrobe": [item.model_dump(exclude_none=True) for item in data.wardrobe],
+        "wardrobe": [item.model_dump(exclude_none=True) for item in candidates],
         "trend_hints": hints,
     }
+    system_prompt = SYSTEM_PROMPT
+    if data.excluded_item_id is not None:
+        context["excluded_item_id"] = data.excluded_item_id
+        system_prompt += " Never return excluded_item_id. If no suitable outfit remains, return no_suitable_outfit."
     payload = {
         "model": model,
         "temperature": 0.1,
         "max_completion_tokens": 500,
         "response_format": {"type": "json_object"},
         "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
         ],
     }
@@ -192,7 +203,7 @@ def get_outfit(data: RecommendationRequest, weather: Weather) -> Outfit:
         if choice["finish_reason"] != "stop":
             raise ValueError("Unfinished AI response")
         outfit = Outfit.model_validate_json(choice["message"]["content"])
-        validate_outfit(outfit, data)
+        validate_outfit(outfit, candidates)
         if "trend" in outfit.reason_codes and not hints:
             raise ValueError("Trend reason without trend data")
         return outfit
@@ -200,10 +211,10 @@ def get_outfit(data: RecommendationRequest, weather: Weather) -> Outfit:
         raise ServiceError(502, "ai_invalid_response") from None
 
 
-def validate_outfit(outfit: Outfit, data: RecommendationRequest) -> None:
+def validate_outfit(outfit: Outfit, candidates: list[WardrobeItem]) -> None:
     if outfit.status == "no_suitable_outfit":
         return
-    by_id = {item.id: item for item in data.wardrobe}
+    by_id = {item.id: item for item in candidates}
     categories = [by_id[item_id].category for item_id in outfit.item_ids]
     if len(categories) != len(set(categories)) or "shoes" not in categories:
         raise ValueError("Invalid outfit categories")

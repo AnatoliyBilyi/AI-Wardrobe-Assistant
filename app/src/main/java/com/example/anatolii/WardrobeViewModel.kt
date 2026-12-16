@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -27,6 +28,7 @@ class WardrobeViewModel(application: Application) : AndroidViewModel(application
     private var lookupJob: Job? = null
     private var weatherJob: Job? = null
     private var recommendationJob: Job? = null
+    private var retryExcludedItemId: String? = null
 
     var wardrobe by mutableStateOf<LoadState<List<WardrobeItem>>>(LoadState.Loading)
         private set
@@ -159,11 +161,21 @@ class WardrobeViewModel(application: Application) : AndroidViewModel(application
         clearRecommendation()
     }
 
-    fun recommend() {
+    fun recommend() = requestRecommendation(null)
+
+    fun recommendWithout(itemId: String) {
+        val current = (recommendation as? LoadState.Success)?.value ?: return
+        if (current.items.any { it.id == itemId }) requestRecommendation(itemId)
+    }
+
+    fun retryRecommendation() = requestRecommendation(retryExcludedItemId)
+
+    private fun requestRecommendation(excludedItemId: String?) {
         if (recommendation == LoadState.Loading || saving) return
         val city = location
         val items = (wardrobe as? LoadState.Success)?.value.orEmpty()
         val occasion = if (purpose == Purpose.OTHER) customPurpose.trim() else purpose.label
+        retryExcludedItemId = excludedItemId
         val inputError = when {
             city == null -> "Спочатку знайдіть і оберіть місто."
             occasion.length !in 1..80 -> "Вкажіть мету виходу до 80 символів."
@@ -176,8 +188,10 @@ class WardrobeViewModel(application: Application) : AndroidViewModel(application
         }
         recommendation = LoadState.Loading
         recommendationJob = viewModelScope.launch {
-            val result = fetch { api.recommend(city, occasion, items) }
+            val result = fetch { api.recommend(city, occasion, items, excludedItemId) }
+            ensureActive()
             if (result is LoadState.Success) {
+                retryExcludedItemId = null
                 weatherJob?.cancel()
                 weather = LoadState.Success(result.value.weather)
             }
@@ -187,6 +201,7 @@ class WardrobeViewModel(application: Application) : AndroidViewModel(application
 
     private fun clearRecommendation() {
         recommendationJob?.cancel()
+        retryExcludedItemId = null
         recommendation = LoadState.Idle
     }
 

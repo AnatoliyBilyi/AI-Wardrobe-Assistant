@@ -38,11 +38,15 @@ class RecommendationRequest(StrictModel):
     location: Location
     purpose: ShortText
     wardrobe: list[WardrobeItem] = Field(min_length=1, max_length=100)
+    excluded_item_id: ItemId | None = None
 
     @model_validator(mode="after")
-    def unique_items(self):
-        if len({item.id for item in self.wardrobe}) != len(self.wardrobe):
+    def validate_wardrobe(self):
+        item_ids = {item.id for item in self.wardrobe}
+        if len(item_ids) != len(self.wardrobe):
             raise ValueError("Wardrobe IDs must be unique")
+        if self.excluded_item_id is not None and self.excluded_item_id not in item_ids:
+            raise ValueError("Excluded item must belong to the wardrobe")
         return self
 
 
