@@ -14,6 +14,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONException
+import java.util.UUID
 
 sealed interface LoadState<out T> {
     data object Idle : LoadState<Nothing>
@@ -28,6 +29,7 @@ class WardrobeViewModel(application: Application) : AndroidViewModel(application
     private var lookupJob: Job? = null
     private var weatherJob: Job? = null
     private var recommendationJob: Job? = null
+    private var historyReadJob: Job? = null
     private var retryExcludedItemId: String? = null
 
     var wardrobe by mutableStateOf<LoadState<List<WardrobeItem>>>(LoadState.Loading)
@@ -49,6 +51,14 @@ class WardrobeViewModel(application: Application) : AndroidViewModel(application
     var customPurpose by mutableStateOf("")
         private set
     var recommendation by mutableStateOf<LoadState<Recommendation>>(LoadState.Idle)
+        private set
+    var recommendationStorageError by mutableStateOf<String?>(null)
+        private set
+    var history by mutableStateOf<LoadState<List<RecommendationHistory>>>(LoadState.Idle)
+        private set
+    var historyChanging by mutableStateOf(false)
+        private set
+    var historyChangeError by mutableStateOf<String?>(null)
         private set
 
     init {
@@ -170,12 +180,56 @@ class WardrobeViewModel(application: Application) : AndroidViewModel(application
 
     fun retryRecommendation() = requestRecommendation(retryExcludedItemId)
 
+    fun refreshHistory() {
+        if (historyChanging) return
+        historyReadJob?.cancel()
+        if (history !is LoadState.Success) history = LoadState.Loading
+        historyReadJob = viewModelScope.launch {
+            history = try {
+                LoadState.Success(withContext(Dispatchers.IO) { store.history() })
+            } catch (_: SQLiteException) {
+                LoadState.Error("Не вдалося відкрити історію.")
+            } catch (_: JSONException) {
+                LoadState.Error("Не вдалося прочитати збережену рекомендацію.")
+            } catch (_: IllegalArgumentException) {
+                LoadState.Error("Не вдалося прочитати збережену рекомендацію.")
+            }
+        }
+    }
+
+    fun deleteHistoryRecord(requestId: String, onChanged: () -> Unit) =
+        changeHistory(onChanged) { store.deleteRecommendation(requestId) }
+
+    fun clearHistory(onChanged: () -> Unit) = changeHistory(onChanged, store::clearHistory)
+
+    fun clearHistoryChangeError() {
+        historyChangeError = null
+    }
+
+    private fun changeHistory(onChanged: () -> Unit, change: () -> Unit) {
+        if (historyChanging) return
+        historyChanging = true
+        historyChangeError = null
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { change() }
+                onChanged()
+            } catch (_: SQLiteException) {
+                historyChangeError = "Не вдалося змінити історію. Спробуйте ще раз."
+            } finally {
+                historyChanging = false
+                refreshHistory()
+            }
+        }
+    }
+
     private fun requestRecommendation(excludedItemId: String?) {
         if (recommendation == LoadState.Loading || saving) return
         val city = location
         val items = (wardrobe as? LoadState.Success)?.value.orEmpty()
         val occasion = if (purpose == Purpose.OTHER) customPurpose.trim() else purpose.label
         retryExcludedItemId = excludedItemId
+        recommendationStorageError = null
         val inputError = when {
             city == null -> "Спочатку знайдіть і оберіть місто."
             occasion.length !in 1..80 -> "Вкажіть мету виходу до 80 символів."
@@ -186,6 +240,7 @@ class WardrobeViewModel(application: Application) : AndroidViewModel(application
             recommendation = LoadState.Error(inputError.orEmpty())
             return
         }
+        val requestId = UUID.randomUUID().toString()
         recommendation = LoadState.Loading
         recommendationJob = viewModelScope.launch {
             val result = fetch { api.recommend(city, occasion, items, excludedItemId) }
@@ -194,6 +249,18 @@ class WardrobeViewModel(application: Application) : AndroidViewModel(application
                 retryExcludedItemId = null
                 weatherJob?.cancel()
                 weather = LoadState.Success(result.value.weather)
+                val snapshot = RecommendationSnapshot.fromResult(result.value)
+                if (snapshot != null) {
+                    val record = RecommendationHistory(
+                        requestId, System.currentTimeMillis(), city.label, occasion, excludedItemId, snapshot
+                    )
+                    try {
+                        withContext(Dispatchers.IO) { store.recordRecommendation(record) }
+                        if (history != LoadState.Idle) refreshHistory()
+                    } catch (_: SQLiteException) {
+                        recommendationStorageError = "Комплект отримано, але не вдалося зберегти його в історії."
+                    }
+                }
             }
             recommendation = result
         }
@@ -202,6 +269,7 @@ class WardrobeViewModel(application: Application) : AndroidViewModel(application
     private fun clearRecommendation() {
         recommendationJob?.cancel()
         retryExcludedItemId = null
+        recommendationStorageError = null
         recommendation = LoadState.Idle
     }
 

@@ -2,6 +2,7 @@ package com.example.anatolii
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -43,16 +46,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,26 +88,49 @@ private fun WardrobeScreen(model: WardrobeViewModel) {
     }
     MaterialTheme(colorScheme = colors) {
         Surface(modifier = Modifier.fillMaxSize(), color = colors.surface) {
-            var tab by rememberSaveable { mutableStateOf(0) }
+            var historyOpen by rememberSaveable { mutableStateOf(false) }
+            val pages = rememberPagerState { 2 }
+            val pageStates = rememberSaveableStateHolder()
+            val scope = rememberCoroutineScope()
+            BackHandler(historyOpen) { historyOpen = false }
             Column(
-                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
-                    Text(
-                        "AI Wardrobe Assistant", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 12.dp),
-                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold
-                    )
-                    PrimaryTabRow(selectedTabIndex = tab) {
-                        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Гардероб") })
-                        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Підбір образу") })
-                    }
-                    key(tab) {
-                        Column(
-                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+                    if (historyOpen) {
+                        HistoryScreen(model, onBack = { historyOpen = false })
+                    } else {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            if (tab == 0) WardrobeContent(model) else RecommendationContent(model)
+                            Text(
+                                "AI Wardrobe Assistant", Modifier.weight(1f).semantics { heading() },
+                                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold
+                            )
+                            TextButton(onClick = { historyOpen = true }) { Text("Історія") }
+                        }
+                        PrimaryTabRow(selectedTabIndex = pages.currentPage) {
+                            listOf("Гардероб", "Підбір одягу").forEachIndexed { index, label ->
+                                Tab(
+                                    selected = pages.currentPage == index,
+                                    onClick = { scope.launch { pages.animateScrollToPage(index) } },
+                                    text = { Text(label) }
+                                )
+                            }
+                        }
+                        HorizontalPager(state = pages, modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.Top) { page ->
+                            pageStates.SaveableStateProvider(page) {
+                                Column(
+                                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    if (page == 0) WardrobeContent(model) else RecommendationContent(model)
+                                }
+                            }
                         }
                     }
                 }
@@ -257,7 +289,10 @@ private fun RecommendationContent(model: WardrobeViewModel) {
         LoadState.Idle -> Unit
         LoadState.Loading -> Loading("Підбираємо речі під погоду й мету…")
         is LoadState.Error -> ErrorPanel(result.message, model::retryRecommendation)
-        is LoadState.Success -> Panel {
+        is LoadState.Success -> Panel(
+            containerColor = if (result.value.items.isEmpty()) MaterialTheme.colorScheme.surfaceContainer
+                else MaterialTheme.colorScheme.primaryContainer
+        ) {
             if (result.value.items.isEmpty()) {
                 Heading("Придатного комплекту немає")
                 Text("Додайте речі для цієї погоди або змініть мету виходу.")
@@ -278,20 +313,18 @@ private fun RecommendationContent(model: WardrobeViewModel) {
             }
         }
     }
-}
-
-private fun reasonLabel(code: String): String = when (code) {
-    "weather" -> "Враховано погоду"
-    "purpose" -> "Враховано мету"
-    "color" -> "Поєднання кольорів"
-    "layering" -> "Багатошаровість"
-    "trend" -> "Сезонний орієнтир"
-    else -> code
+    model.recommendationStorageError?.let { message ->
+        Panel {
+            Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = MaterialTheme.colorScheme.error)
+        }
+    }
 }
 
 @Composable
-private fun Heading(text: String) {
-    Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+internal fun Heading(text: String) {
+    Text(text, Modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
@@ -321,27 +354,31 @@ private fun <T> OptionMenu(
 }
 
 @Composable
-private fun Panel(content: @Composable ColumnScope.() -> Unit) {
+internal fun Panel(
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    content: @Composable ColumnScope.() -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
 
 @Composable
-private fun Loading(message: String) {
+internal fun Loading(message: String) {
     Panel {
         LinearProgressIndicator(Modifier.fillMaxWidth())
-        Text(message)
+        Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }
 
 @Composable
-private fun ErrorPanel(message: String, retry: () -> Unit) {
+internal fun ErrorPanel(message: String, retry: () -> Unit) {
     Panel {
-        Text(message, color = MaterialTheme.colorScheme.error)
+        Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.colorScheme.error)
         TextButton(onClick = retry) { Text("Спробувати ще раз") }
     }
 }

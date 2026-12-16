@@ -3,6 +3,7 @@ package com.example.anatolii
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import java.util.UUID
 
@@ -46,7 +47,7 @@ data class ItemDraft(
     }
 }
 
-class WardrobeStore(context: Context) : SQLiteOpenHelper(context, "wardrobe.db", null, 1) {
+class WardrobeStore(context: Context) : SQLiteOpenHelper(context, "wardrobe.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE items (
@@ -54,10 +55,69 @@ class WardrobeStore(context: Context) : SQLiteOpenHelper(context, "wardrobe.db",
                 color TEXT NOT NULL, warmth TEXT NOT NULL, intended_use TEXT
             )""".trimIndent()
         )
+        createHistory(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        error("Missing wardrobe migration from $oldVersion to $newVersion")
+        check(oldVersion == 1 && newVersion == 2)
+        createHistory(db)
+    }
+
+    private fun createHistory(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE recommendation_history (
+                id INTEGER PRIMARY KEY, request_id TEXT UNIQUE NOT NULL, created_at INTEGER NOT NULL,
+                city TEXT NOT NULL, purpose TEXT NOT NULL, excluded_item_id TEXT,
+                status TEXT NOT NULL DEFAULT 'ready' CHECK(status = 'ready'), snapshot TEXT NOT NULL
+            )""".trimIndent()
+        )
+    }
+
+    fun recordRecommendation(record: RecommendationHistory) {
+        val values = ContentValues().apply {
+            put("request_id", record.requestId)
+            put("created_at", record.createdAt)
+            put("city", record.city)
+            put("purpose", record.purpose)
+            put("excluded_item_id", record.excludedItemId)
+            put("snapshot", record.snapshot.toJson().toString())
+        }
+        // An already saved request keeps its original snapshot.
+        val database = writableDatabase
+        val rowId = database.insertWithOnConflict(
+            "recommendation_history", null, values, SQLiteDatabase.CONFLICT_IGNORE
+        )
+        if (rowId == -1L) {
+            val alreadyStored = database.query(
+                "recommendation_history", arrayOf("id"), "request_id = ?", arrayOf(record.requestId),
+                null, null, null
+            ).use { it.moveToFirst() }
+            if (!alreadyStored) throw SQLiteException("Could not insert recommendation history")
+        }
+    }
+
+    fun history(): List<RecommendationHistory> = buildList {
+        readableDatabase.query(
+            "recommendation_history", arrayOf("request_id", "created_at", "city", "purpose", "excluded_item_id", "snapshot"),
+            null, null, null, null, "created_at DESC, id DESC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                add(
+                    RecommendationHistory(
+                        cursor.getString(0), cursor.getLong(1), cursor.getString(2), cursor.getString(3),
+                        cursor.getString(4), RecommendationSnapshot.fromJson(cursor.getString(5))
+                    )
+                )
+            }
+        }
+    }
+
+    fun deleteRecommendation(requestId: String) {
+        writableDatabase.delete("recommendation_history", "request_id = ?", arrayOf(requestId))
+    }
+
+    fun clearHistory() {
+        writableDatabase.delete("recommendation_history", null, null)
     }
 
     fun list(): List<WardrobeItem> = buildList {
