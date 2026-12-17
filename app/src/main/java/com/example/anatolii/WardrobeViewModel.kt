@@ -23,9 +23,12 @@ sealed interface LoadState<out T> {
     data class Error(val message: String) : LoadState<Nothing>
 }
 
-class WardrobeViewModel(application: Application) : AndroidViewModel(application) {
+class WardrobeViewModel internal constructor(
+    application: Application,
+    private val binding: RecommendationBinding,
+    private val getRecommendation: GetRecommendationUseCase
+) : AndroidViewModel(application) {
     private val store = WardrobeStore(application)
-    private val api = WardrobeApi(BuildConfig.BACKEND_URL)
     private var lookupJob: Job? = null
     private var weatherJob: Job? = null
     private var recommendationJob: Job? = null
@@ -136,7 +139,7 @@ class WardrobeViewModel(application: Application) : AndroidViewModel(application
         }
         matches = LoadState.Loading
         lookupJob = viewModelScope.launch {
-            matches = fetch { api.search(input) }
+            matches = fetch { binding.repository.search(input) }
         }
     }
 
@@ -156,7 +159,7 @@ class WardrobeViewModel(application: Application) : AndroidViewModel(application
         weather = LoadState.Loading
         weatherJob?.cancel()
         weatherJob = viewModelScope.launch {
-            weather = fetch { api.weather(selected) }
+            weather = fetch { binding.repository.weather(selected) }
         }
     }
 
@@ -225,34 +228,30 @@ class WardrobeViewModel(application: Application) : AndroidViewModel(application
 
     private fun requestRecommendation(excludedItemId: String?) {
         if (recommendation == LoadState.Loading || saving) return
-        val city = location
-        val items = (wardrobe as? LoadState.Success)?.value.orEmpty()
-        val occasion = if (purpose == Purpose.OTHER) customPurpose.trim() else purpose.label
         retryExcludedItemId = excludedItemId
         recommendationStorageError = null
-        val inputError = when {
-            city == null -> "Спочатку знайдіть і оберіть місто."
-            occasion.length !in 1..80 -> "Вкажіть мету виходу до 80 символів."
-            items.isEmpty() -> "Додайте хоча б одну річ у гардероб."
-            else -> null
-        }
-        if (inputError != null || city == null) {
-            recommendation = LoadState.Error(inputError.orEmpty())
+        val request = try {
+            getRecommendation.prepare(
+                location, purpose, customPurpose, (wardrobe as? LoadState.Success)?.value.orEmpty(), excludedItemId
+            )
+        } catch (failure: RecommendationFailure) {
+            recommendation = failure.toUiError()
             return
         }
         val requestId = UUID.randomUUID().toString()
         recommendation = LoadState.Loading
         recommendationJob = viewModelScope.launch {
-            val result = fetch { api.recommend(city, occasion, items, excludedItemId) }
+            val result = fetch { getRecommendation(request) }
             ensureActive()
             if (result is LoadState.Success) {
                 retryExcludedItemId = null
                 weatherJob?.cancel()
                 weather = LoadState.Success(result.value.weather)
-                val snapshot = RecommendationSnapshot.fromResult(result.value)
+                val snapshot = if (binding.saveHistory) RecommendationSnapshot.fromResult(result.value) else null
                 if (snapshot != null) {
                     val record = RecommendationHistory(
-                        requestId, System.currentTimeMillis(), city.label, occasion, excludedItemId, snapshot
+                        requestId, System.currentTimeMillis(), request.location.label, request.purpose,
+                        request.excludedItemId, snapshot
                     )
                     try {
                         withContext(Dispatchers.IO) { store.recordRecommendation(record) }
@@ -273,20 +272,25 @@ class WardrobeViewModel(application: Application) : AndroidViewModel(application
         recommendation = LoadState.Idle
     }
 
-    private suspend fun <T> fetch(action: () -> T): LoadState<T> = try {
-        LoadState.Success(withContext(Dispatchers.IO) { action() })
-    } catch (failure: ApiFailure) {
-        LoadState.Error(when (failure.code) {
-            "network_unavailable" -> "Немає з’єднання із сервером. Перевірте мережу та спробуйте ще раз."
-            "backend_not_configured" -> "Адресу сервера не задано для цієї збірки."
-            "invalid_input" -> "Сервер відхилив дані. Перевірте гардероб, місто й мету."
-            "weather_unavailable" -> "Погодний сервіс тимчасово недоступний."
-            "weather_invalid_response" -> "Погодний сервіс повернув некоректні дані."
-            "ai_unavailable" -> "AI-стиліст тимчасово недоступний."
-            "ai_invalid_response" -> "AI-стиліст повернув некоректну рекомендацію."
-            else -> "Запит до сервера не виконано. Спробуйте ще раз."
-        })
-    } catch (_: JSONException) {
-        LoadState.Error("Сервер повернув некоректні дані. Спробуйте ще раз.")
+    private suspend fun <T> fetch(action: suspend () -> T): LoadState<T> = try {
+        LoadState.Success(action())
+    } catch (failure: RecommendationFailure) {
+        failure.toUiError()
     }
+
+    private fun RecommendationFailure.toUiError(): LoadState.Error =
+        LoadState.Error(when (error) {
+            RecommendationError.MISSING_LOCATION -> "Спочатку знайдіть і оберіть місто."
+            RecommendationError.INVALID_PURPOSE -> "Вкажіть мету виходу до 80 символів."
+            RecommendationError.EMPTY_WARDROBE -> "Додайте хоча б одну річ у гардероб."
+            RecommendationError.NETWORK_UNAVAILABLE -> "Немає з’єднання із сервером. Перевірте мережу та спробуйте ще раз."
+            RecommendationError.BACKEND_NOT_CONFIGURED -> "Адресу сервера не задано для цієї збірки."
+            RecommendationError.INVALID_INPUT -> "Сервер відхилив дані. Перевірте гардероб, місто й мету."
+            RecommendationError.WEATHER_UNAVAILABLE -> "Погодний сервіс тимчасово недоступний."
+            RecommendationError.WEATHER_INVALID_RESPONSE -> "Погодний сервіс повернув некоректні дані."
+            RecommendationError.AI_UNAVAILABLE -> "AI-стиліст тимчасово недоступний."
+            RecommendationError.AI_INVALID_RESPONSE -> "AI-стиліст повернув некоректну рекомендацію."
+            RecommendationError.INVALID_RESPONSE -> "Сервер повернув некоректні дані. Спробуйте ще раз."
+            RecommendationError.BACKEND_ERROR -> "Запит до сервера не виконано. Спробуйте ще раз."
+        })
 }

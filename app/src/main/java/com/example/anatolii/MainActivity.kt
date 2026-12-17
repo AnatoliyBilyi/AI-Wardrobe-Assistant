@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val model = ViewModelProvider(this)[WardrobeViewModel::class.java]
+        val model = ViewModelProvider(this, RecommendationComposition.factory(application))[WardrobeViewModel::class.java]
         setContent { WardrobeScreen(model) }
     }
 }

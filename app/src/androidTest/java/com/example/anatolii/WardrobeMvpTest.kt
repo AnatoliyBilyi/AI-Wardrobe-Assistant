@@ -4,11 +4,20 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.json.JSONException
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
+import retrofit2.Retrofit
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
@@ -51,15 +60,89 @@ class WardrobeMvpTest {
         val valid = """{"status":"success","item_ids":["top","bottom","shoes"],"reason_codes":["weather"],
             "weather":{"source":"Open-Meteo","place":"Львів","local_time":"2026-12-15T10:00",
             "temperature_c":1.5,"weather_code":3}}"""
-        assertEquals(items, WardrobeApi.parseRecommendation(valid, items).items)
-        assertThrows(JSONException::class.java) { WardrobeApi.parseRecommendation("{", items) }
+        assertEquals(items, RecommendationMapper.parseRecommendation(valid, items).items)
+        assertThrows(JSONException::class.java) { RecommendationMapper.parseRecommendation("{", items) }
         assertThrows(JSONException::class.java) {
-            WardrobeApi.parseRecommendation(valid.replace("\"shoes\"", "\"absent\""), items)
+            RecommendationMapper.parseRecommendation(valid.replace("\"shoes\"", "\"absent\""), items)
+        }
+        assertThrows(JSONException::class.java) {
+            RecommendationMapper.parseRecommendation(valid.replace("\"shoes\"", "\"top\""), items)
         }
         val alternate = items[0].copy(id = "alternate")
-        assertThrows(JSONException::class.java) { WardrobeApi.parseRecommendation(valid, items + alternate, "top") }
+        assertThrows(JSONException::class.java) { RecommendationMapper.parseRecommendation(valid, items + alternate, "top") }
         val replaced = valid.replace("\"top\"", "\"alternate\"")
         assertEquals(listOf(alternate, items[1], items[2]),
-            WardrobeApi.parseRecommendation(replaced, items + alternate, "top").items)
+            RecommendationMapper.parseRecommendation(replaced, items + alternate, "top").items)
+    }
+
+    @Test fun requestOnlyAddsExclusionForRepeatAndKeepsFullWardrobe() {
+        val city = Location("Lviv", 49.84, 24.03, null, null)
+        val item = WardrobeItem("boots", "Boots", Category.SHOES, "black", Warmth.WARM, null)
+        val request = RecommendationRequest(city, "Walk", listOf(item), null)
+        val normal = RecommendationMapper.encodeRequest(request)
+        val repeated = RecommendationMapper.encodeRequest(request.copy(excludedItemId = item.id))
+
+        assertFalse(normal.has("excluded_item_id"))
+        assertEquals("boots", repeated.getString("excluded_item_id"))
+        assertEquals("boots", repeated.getJSONArray("wardrobe").getJSONObject(0).getString("id"))
+        assertEquals("Lviv", repeated.getJSONObject("location").getString("name"))
+        assertEquals("Walk", repeated.getString("purpose"))
+    }
+
+    @Test fun noSuitableOutfitKeepsWeatherWithoutCreatingHistorySnapshot() {
+        val json = """{"status":"no_suitable_outfit","item_ids":[],"reason_codes":[],
+            "weather":{"source":"Open-Meteo","place":"Lviv","local_time":"2026-12-15T10:00",
+            "temperature_c":1.5,"weather_code":3}}"""
+        val recommendation = RecommendationMapper.parseRecommendation(json, emptyList())
+
+        assertEquals(1.5, recommendation.weather.temperature, 0.0)
+        assertEquals(emptyList<WardrobeItem>(), recommendation.items)
+        org.junit.Assert.assertNull(RecommendationSnapshot.fromResult(recommendation))
+    }
+
+    @Test fun realRepositorySendsExclusionAndMapsResponseWithoutNetwork() = runBlocking {
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val payload = Buffer().apply { requireNotNull(request.body).writeTo(this) }.readUtf8()
+            assertEquals("/recommendations", request.url.encodedPath)
+            assertEquals("boots", JSONObject(payload).getString("excluded_item_id"))
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("""{"status":"no_suitable_outfit","item_ids":[],"reason_codes":[],
+                    "weather":{"source":"Open-Meteo","place":"Lviv","local_time":"2026-12-15T10:00",
+                    "temperature_c":1.5,"weather_code":3}}""".toResponseBody())
+                .build()
+        }.build()
+        val routes = Retrofit.Builder().baseUrl("https://example.invalid/").client(client).build()
+            .create(WardrobeRoutes::class.java)
+        val repository = RemoteRecommendationRepository(WardrobeApi(routes))
+        val city = Location("Lviv", 49.84, 24.03, null, null)
+        val boots = WardrobeItem("boots", "Boots", Category.SHOES, "black", Warmth.WARM, null)
+
+        val result = repository.recommend(RecommendationRequest(city, "Walk", listOf(boots), boots.id))
+        assertEquals(emptyList<WardrobeItem>(), result.items)
+        assertEquals("Lviv", result.weather.place)
+    }
+
+    @Test fun remoteFailuresKeepHttpAndInvalidJsonCategories() = runBlocking {
+        val location = Location("Lviv", 49.84, 24.03, null, null)
+        val cases = listOf(
+            Triple(503, """{"code":"ai_unavailable"}""", RecommendationError.AI_UNAVAILABLE),
+            Triple(502, "<html>", RecommendationError.BACKEND_ERROR),
+            Triple(200, "{", RecommendationError.INVALID_RESPONSE)
+        )
+        for ((code, body, expected) in cases) {
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(code).message("Synthetic").body(body.toResponseBody()).build()
+            }.build()
+            val failure = runCatching { repository(client).weather(location) }.exceptionOrNull()
+            assertEquals(expected, (failure as? RecommendationFailure)?.error)
+        }
+    }
+
+    private fun repository(client: OkHttpClient): RecommendationRepository {
+        val routes = Retrofit.Builder().baseUrl("https://example.invalid/").client(client).build()
+            .create(WardrobeRoutes::class.java)
+        return RemoteRecommendationRepository(WardrobeApi(routes))
     }
 }

@@ -73,6 +73,17 @@ adb shell am start -n com.example.anatolii/.MainActivity
 
 Історія використовує наявну `wardrobe.db`. Міграція до версії 2 зберігає гардероб. До історії потрапляє один знімок на успішний запит із валідним комплектом. Якщо записати його не вдалося, отриманий комплект залишається на екрані з повідомленням про помилку збереження. [Перевірки ЛР4](docs/testing/testing.md#перевірка-лр4)
 
+## ЛР5. Android-підбір у Debug
+
+Варіант А (Mobile Architecture) охоплює сценарій отримання рекомендації. Типовий Debug використовує Real через Retrofit. Для офлайн-демонстрації з синтетичною погодою й передбачуваним комплектом зберіть Debug Fake.
+
+```powershell
+.\gradlew.bat :app:assembleDebug
+.\gradlew.bat '-PWARDROBE_RECOMMENDATION_MODE=fake' :app:assembleDebug
+```
+
+Вибір режиму діє на час збірки. У Fake введіть «Львів» або `Lviv` і виберіть знайдене місто. Для контрольованої помилки знайдіть «Тестова помилка». Fake використовує наявні речі й пропускає запис синтетичних комплектів в історію. Release використовує Real. [Перевірки ЛР5](docs/testing/testing.md#перевірка-лр5)
+
 - [HTTP-контракт і приклади](docs/architecture/api-contract.md)
 - [Архітектура](docs/architecture/architecture.md) · [Межі](docs/project/known-limitations.md)
 - [Перевірки](docs/testing/testing.md) · [Фактичні результати ЛР2](docs/impl/ЛР2/changelog.md)

@@ -6,7 +6,10 @@
 flowchart LR
     UI[Compose: гардероб, підбір, історія] --> VM[ViewModel: стан і дії]
     VM <--> Store[(SQLite: items і recommendation_history)]
-    VM <-->|Retrofit / JSON| API[FastAPI / Pydantic]
+    VM --> UseCase[GetRecommendationUseCase]
+    UseCase --> Repo[RecommendationRepository]
+    Repo <-->|Remote: Retrofit / JSON| API[FastAPI / Pydantic]
+    Repo -->|Fake: Debug| Demo[Синтетичні дані]
     API <--> Weather[Open-Meteo: пошук міста й прогноз]
     API <--> AI[Groq: підбір ID]
     Style[Датовані модні орієнтири] --> API
@@ -15,10 +18,14 @@ flowchart LR
 ## Android
 
 - Kotlin, Jetpack Compose, Material 3, ViewModel і корутини. Стани підбору — початковий, завантаження, успіх, відсутність придатного комплекту, помилка. На час запиту блокується дублювання. Повтор бере актуальний гардероб зі стану ViewModel і зберігає місто, мету та ID виключеної речі для цієї операції.
-- `MainActivity.kt` показує Compose UI. `WardrobeViewModel.kt` координує дії. `Wardrobe.kt` зберігає дані через `SQLiteOpenHelper`. `WardrobeApi.kt` викликає Retrofit/OkHttp і перевіряє JSON перед показом.
+- `MainActivity.kt` показує Compose UI. `RecommendationComposition.kt` створює залежності ViewModel та ініціалізує Retrofit/OkHttp у режимі Real. `WardrobeApi.kt` виконує HTTP-запити, а `RecommendationMapper.kt` формує JSON і перевіряє відповідь. `Wardrobe.kt` зберігає дані через `SQLiteOpenHelper`.
 - `WardrobeItem` має стабільний UUID, назву, категорію, колір, теплоту й необов’язковий тег призначення. Міграція SQLite 1 → 2 додає `recommendation_history` в тій самій базі `wardrobe.db` і зберігає таблицю `items`.
 - Після валідації непорожнього комплекту ViewModel передає сховищу `RecommendationHistory`. Таблиця містить унікальний ID запиту, час, місто, мету, можливий ID виключеної речі й статус `ready`. JSON-знімок містить фактичну погоду, характеристики та ID підібраних речей, коди причин і підписи. Між таблицями немає зв’язків, тому редагування чи видалення речі не змінює знімок.
 - `MainActivity.kt` перемикає гардероб і підбір через `HorizontalPager` і вкладки. `HistoryScreen.kt` показує локальні записи, деталі й підтвердження видалення. Помилка запису відображається разом із комплектом.
+
+## Android-підбір у ЛР5
+
+У варіанті А `GetRecommendationUseCase` перевіряє місто, мету й гардероб, формує запит та викликає репозиторій. ViewModel керує станами екрана, повтором і локальною історією. Composition root підключає реалізацію з відповідного source set. Debug підтримує Real і Fake, Release підключає тільки Real. Fake обслуговує пошук міста, погоду та підбір без HTTP й пропускає запис синтетичних рекомендацій у SQLite. [План ЛР5](../impl/ЛР5/plan.md)
 
 ## Backend і потік даних
 

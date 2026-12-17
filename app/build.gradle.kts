@@ -18,6 +18,8 @@ val backendUri = configuredBackendUrl.let { rawUrl ->
     uri
 }
 
+val debugRecommendationMode = providers.gradleProperty("WARDROBE_RECOMMENDATION_MODE").orElse("real")
+
 android {
     namespace = "com.example.anatolii"
     compileSdk {
@@ -37,6 +39,9 @@ android {
     buildTypes {
         debug {
             buildConfigField("String", "BACKEND_URL", "\"$backendUri\"")
+            val mode = debugRecommendationMode.get()
+            require(mode in setOf("real", "fake")) { "WARDROBE_RECOMMENDATION_MODE must be real or fake." }
+            buildConfigField("String", "RECOMMENDATION_MODE", "\"$mode\"")
         }
         release {
             val httpsBackend = backendUri.takeIf { it.scheme == "https" }
