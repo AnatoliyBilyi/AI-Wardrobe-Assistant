@@ -138,6 +138,7 @@ private fun HistoryDetails(record: RecommendationHistory, canDelete: Boolean, de
                 Text(listOfNotNull(item.category.label, item.color, item.warmth.label, item.use).joinToString(" · "))
             }
         }
+        snapshot.comfort?.let { ComfortNotice(it) }
         Panel {
             Heading("Пояснення")
             Text(snapshot.explanations.joinToString(" · "))

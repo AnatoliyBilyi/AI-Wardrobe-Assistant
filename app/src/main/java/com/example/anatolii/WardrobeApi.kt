@@ -87,6 +87,7 @@ internal class WardrobeApi(
 
     private fun serverError(code: String?, status: Int): RecommendationError = when (code) {
         "invalid_input" -> RecommendationError.INVALID_INPUT
+        "invalid_purpose" -> RecommendationError.INVALID_PURPOSE
         "weather_unavailable" -> RecommendationError.WEATHER_UNAVAILABLE
         "weather_invalid_response" -> RecommendationError.WEATHER_INVALID_RESPONSE
         "ai_unavailable" -> RecommendationError.AI_UNAVAILABLE

@@ -57,6 +57,9 @@ class Weather(StrictModel):
     temperature_c: float = Field(ge=-100, le=70, strict=True)
     weather_code: WeatherCode
     stale: bool = False
+    feels_like_c: float | None = Field(default=None, ge=-120, le=95, strict=True)
+    wind_kph: float | None = Field(default=None, ge=0, strict=True)
+    precip_mm: float | None = Field(default=None, ge=0, strict=True)
 
 
 class Outfit(StrictModel):
@@ -75,8 +78,21 @@ class Outfit(StrictModel):
         return self
 
 
+ComfortIssue = Literal[
+    "warm_top", "warm_bottom", "warm_shoes", "warm_outerwear", "warm_headwear", "whole_outfit_cold",
+    "hot_top", "hot_bottom", "hot_shoes", "hot_outerwear", "hot_accessory",
+    "rain_outerwear", "rain_shoes", "wind_outerwear", "incomplete_outfit",
+]
+
+
+class Comfort(StrictModel):
+    issues: list[ComfortIssue]
+    adjusted: bool
+
+
 class Recommendation(Outfit):
     weather: Weather
+    comfort: Comfort | None = None
 
 
 class ApiError(StrictModel):

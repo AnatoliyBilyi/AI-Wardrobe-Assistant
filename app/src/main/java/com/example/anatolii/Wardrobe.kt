@@ -38,6 +38,10 @@ class WardrobeStore(context: Context) : SQLiteOpenHelper(context, "wardrobe.db",
             )""".trimIndent()
         )
         createHistory(db)
+        // SQLiteOpenHelper runs onCreate in a transaction and only for a new database.
+        WardrobeCatalog.examples.forEach { example ->
+            db.insertOrThrow("items", null, itemValues(example))
+        }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -121,19 +125,21 @@ class WardrobeStore(context: Context) : SQLiteOpenHelper(context, "wardrobe.db",
     }
 
     fun save(item: WardrobeItem, isNew: Boolean) {
-        val values = ContentValues().apply {
-            put("id", item.id)
-            put("name", item.name)
-            put("category", item.category.name)
-            put("color", item.color)
-            put("warmth", item.warmth.name)
-            put("intended_use", item.use)
-        }
+        val values = itemValues(item)
         if (isNew) {
             writableDatabase.insertOrThrow("items", null, values)
         } else {
             check(writableDatabase.update("items", values, "id = ?", arrayOf(item.id)) == 1)
         }
+    }
+
+    private fun itemValues(item: WardrobeItem) = ContentValues().apply {
+        put("id", item.id)
+        put("name", item.name)
+        put("category", item.category.name)
+        put("color", item.color)
+        put("warmth", item.warmth.name)
+        put("intended_use", item.use)
     }
 
     fun delete(id: String) {

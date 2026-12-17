@@ -24,7 +24,10 @@ data class Weather(
     val temperature: Double,
     val code: Int,
     val source: WeatherSource = WeatherSource.OPEN_METEO,
-    val stale: Boolean = false
+    val stale: Boolean = false,
+    val feelsLike: Double? = null,
+    val windKph: Double? = null,
+    val precipitationMm: Double? = null
 ) {
     val condition: String get() = checkNotNull(weatherCondition(code))
     val sourceLabel: String get() = if (stale) "${source.label} · з кешу" else source.label
@@ -51,7 +54,14 @@ internal fun weatherCondition(code: Int): String? = when (code) {
     else -> null
 }
 
-data class Recommendation(val weather: Weather, val items: List<WardrobeItem>, val reasons: List<String>)
+data class OutfitComfort(val issues: List<String>, val adjusted: Boolean)
+
+data class Recommendation(
+    val weather: Weather,
+    val items: List<WardrobeItem>,
+    val reasons: List<String>,
+    val comfort: OutfitComfort? = null
+)
 
 data class RecommendationRequest(
     val location: Location,

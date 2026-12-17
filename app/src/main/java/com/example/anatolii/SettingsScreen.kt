@@ -64,8 +64,6 @@ internal fun SettingsScreen(
             WardrobeScreenRoute.SETTINGS -> {
                 SettingRow("Тема застосунку", theme.label) { choosingTheme = true }
                 HorizontalDivider()
-                SettingRow("Історія підборів", "Збережені комплекти") { onNavigate(WardrobeScreenRoute.HISTORY) }
-                HorizontalDivider()
                 SettingRow("Про застосунок", "Версія та GitHub") { onNavigate(WardrobeScreenRoute.ABOUT) }
                 SettingRow("Діагностика", "Підключення до FastAPI") { onNavigate(WardrobeScreenRoute.DIAGNOSTICS) }
             }

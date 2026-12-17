@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from starlette.requests import Request
 
 from . import services
+from .comfort import check_comfort
 from .schemas import ApiError, Location, Recommendation, RecommendationRequest, Weather
 
 
@@ -18,8 +19,10 @@ ERRORS = {
 
 
 @app.exception_handler(RequestValidationError)
-async def invalid_input(_request: Request, _error: RequestValidationError) -> JSONResponse:
-    return JSONResponse(status_code=422, content={"code": "invalid_input"})
+async def invalid_input(_request: Request, error: RequestValidationError) -> JSONResponse:
+    only_purpose = all(issue["loc"] == ("body", "purpose") for issue in error.errors())
+    code = "invalid_purpose" if only_purpose else "invalid_input"
+    return JSONResponse(status_code=422, content={"code": code})
 
 
 @app.exception_handler(services.ServiceError)
@@ -53,6 +56,8 @@ def weather(
 
 @app.post("/recommendations", responses=ERRORS)
 def recommendations(data: RecommendationRequest) -> Recommendation:
+    if sum(character.isalpha() for character in data.purpose) < 2:
+        raise services.ServiceError(422, "invalid_purpose")
     current = services.get_weather(data.location)
     outfit = services.get_outfit(data, current)
-    return Recommendation(**outfit.model_dump(), weather=current)
+    return check_comfort(data, current, outfit)

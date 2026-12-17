@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -41,7 +42,8 @@ internal fun WardrobeCatalogDialog(
         WardrobeCatalog.groups.getValue(group).filterNot { draft -> wardrobe.any(draft::matchesCatalogItem) }
     }
     val results = remember(available, query) {
-        available.filter { it.name.contains(query.trim(), ignoreCase = true) }
+        val search = catalogKey(query)
+        available.filter { catalogKey("${it.color} ${it.use}").contains(search) }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -55,18 +57,22 @@ internal fun WardrobeCatalogDialog(
                     CatalogGroup.entries.forEach { choice ->
                         FilterChip(
                             selected = group == choice,
-                            onClick = { group = choice; query = "" },
+                            onClick = {
+                                group = choice
+                                query = ""
+                            },
+                            leadingIcon = { Text(choice.icon, Modifier.clearAndSetSemantics { }) },
                             label = { Text(choice.label) }
                         )
                     }
                 }
                 OutlinedTextField(
-                    value = query, onValueChange = { query = it }, label = { Text("Пошук у категорії") },
+                    value = query, onValueChange = { query = it }, label = { Text("Назва, колір або стиль") },
                     singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
                 if (results.isEmpty()) {
                     Text(if (available.isEmpty()) "Усі речі цієї категорії вже в гардеробі."
-                        else "За цією назвою речей не знайдено.")
+                        else "За цим запитом речей не знайдено.")
                 } else {
                     key(group) {
                         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp).weight(1f, fill = false)) {

@@ -22,6 +22,26 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class WardrobeMvpTest {
+    @Test fun recentCitiesPersistDeduplicateReorderAndClear() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = "recent_cities_test_${java.util.UUID.randomUUID()}"
+        val preferences = context.getSharedPreferences(file, Context.MODE_PRIVATE)
+        val kyiv = Location("Київ", 50.45, 30.52, null, "Україна")
+        val lviv = Location("Львів", 49.84, 24.03, "Львівська область", "Україна")
+        val odesa = Location("Одеса", 46.48, 30.73, null, "Україна")
+        val kharkiv = Location("Харків", 49.99, 36.23, null, "Україна")
+        try {
+            val history = RecentCities(preferences)
+            listOf(kyiv, lviv, odesa, kharkiv).forEach(history::remember)
+            assertEquals(listOf(kharkiv, odesa, lviv), RecentCities(preferences).read())
+            assertEquals(listOf(lviv, kharkiv, odesa), history.remember(lviv))
+            history.clear()
+            assertEquals(emptyList<Location>(), RecentCities(preferences).read())
+        } finally {
+            context.deleteSharedPreferences(file)
+        }
+    }
+
     @Test fun parsesActualWeatherProviderAndMarksStaleData() {
         val payload = JSONObject("""{"place":"Львів","local_time":"2026-12-17T12:00",
             "source":"WeatherAPI.com","temperature_c":2.5,"weather_code":68,"stale":true}""")
@@ -39,9 +59,9 @@ class WardrobeMvpTest {
     }
 
     @Test fun catalogTypesAreSentInExistingUseFieldAndIdsResolveToUkrainianNames() {
-        val groups = listOf(CatalogGroup.TOPS, CatalogGroup.BOTTOMS, CatalogGroup.SHOES, CatalogGroup.HEADWEAR)
-        val items = groups.mapIndexed { index, group ->
-            requireNotNull(WardrobeCatalog.groups.getValue(group).first().toItem("catalog_$index"))
+        val categories = listOf(Category.TOP, Category.BOTTOM, Category.SHOES, Category.ACCESSORY)
+        val items = categories.map { category ->
+            WardrobeCatalog.examples.first { it.category == category }
         }
         val city = Location("Львів", 49.84, 24.03, null, null)
         val payload = RecommendationMapper.encodeRequest(RecommendationRequest(city, "Прогулянка", items, null))
@@ -49,10 +69,12 @@ class WardrobeMvpTest {
         items.forEachIndexed { index, item ->
             val wire = wardrobe.getJSONObject(index)
             assertFalse(wire.has("name"))
+            assertEquals(item.id, wire.getString("id"))
             assertEquals(item.category.code, wire.getString("category"))
             assertEquals(item.use, wire.getString("use"))
         }
-        val response = """{"status":"success","item_ids":["catalog_0","catalog_1","catalog_2","catalog_3"],
+        val ids = org.json.JSONArray(items.map(WardrobeItem::id))
+        val response = """{"status":"success","item_ids":$ids,
             "reason_codes":["weather"],"weather":{"source":"Open-Meteo","place":"Львів",
             "local_time":"2026-12-17T12:00","temperature_c":12.0,"weather_code":3}}"""
         assertEquals(items, RecommendationMapper.parseRecommendation(response, items).items)
@@ -72,14 +94,22 @@ class WardrobeMvpTest {
         }
         try {
             val item = WardrobeItem("test-a", "Светр", Category.TOP, "синій", Warmth.WARM, null)
-            WardrobeStore(isolated).use { it.save(item, isNew = true) }
+            val examples = WardrobeCatalog.examples
+            val editedExample = examples.first().copy(name = "Моє вовняне пальто")
             WardrobeStore(isolated).use { store ->
-                assertEquals(listOf(item), store.list())
+                assertEquals(examples.toSet(), store.list().toSet())
+                store.save(item, isNew = true)
+                store.save(editedExample, isNew = false)
+            }
+            WardrobeStore(isolated).use { store ->
+                assertEquals(item, store.list().single { !it.isExample })
+                assertEquals(editedExample, store.list().single { it.id == editedExample.id })
                 store.save(item.copy(name = "Теплий светр"), isNew = false)
             }
             WardrobeStore(isolated).use { store ->
-                assertEquals("Теплий светр", store.list().single().name)
+                assertEquals("Теплий светр", store.list().single { !it.isExample }.name)
                 store.delete(item.id)
+                store.list().forEach { store.delete(it.id) }
             }
             WardrobeStore(isolated).use { assertEquals(emptyList<WardrobeItem>(), it.list()) }
         } finally {

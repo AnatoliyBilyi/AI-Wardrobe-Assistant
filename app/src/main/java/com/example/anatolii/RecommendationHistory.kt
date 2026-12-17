@@ -17,7 +17,8 @@ data class RecommendationSnapshot(
     val weatherCondition: String,
     val items: List<WardrobeItem>,
     val reasonCodes: List<String>,
-    val explanations: List<String>
+    val explanations: List<String>,
+    val comfort: OutfitComfort? = null
 ) {
     internal fun toJson(): JSONObject = JSONObject()
         .put("weather", JSONObject()
@@ -27,6 +28,9 @@ data class RecommendationSnapshot(
             .put("code", weather.code)
             .put("source", weather.source.label)
             .put("stale", weather.stale)
+            .put("feelsLike", weather.feelsLike)
+            .put("windKph", weather.windKph)
+            .put("precipitationMm", weather.precipitationMm)
             .put("condition", weatherCondition))
         .put("items", JSONArray(items.map { item ->
             JSONObject()
@@ -39,13 +43,14 @@ data class RecommendationSnapshot(
         }))
         .put("reasonCodes", JSONArray(reasonCodes))
         .put("explanations", JSONArray(explanations))
+        .put("comfort", comfort?.let { JSONObject().put("issues", JSONArray(it.issues)).put("adjusted", it.adjusted) })
 
     companion object {
         internal fun fromResult(result: Recommendation): RecommendationSnapshot? {
             if (result.items.isEmpty()) return null
             return RecommendationSnapshot(
                 result.weather, result.weather.condition, result.items.toList(),
-                result.reasons.toList(), result.reasons.map(::reasonLabel)
+                result.reasons.toList(), result.reasons.map(::reasonLabel), result.comfort
             )
         }
 
@@ -60,7 +65,10 @@ data class RecommendationSnapshot(
                     weather.getDouble("temperature"), weather.getInt("code"),
                     WeatherSource.fromLabel(weather.optString("source", WeatherSource.OPEN_METEO.label))
                         ?: throw org.json.JSONException("Unknown weather source"),
-                    weather.optBoolean("stale", false)),
+                    weather.optBoolean("stale", false),
+                    weather.optDouble("feelsLike").takeIf { it.isFinite() },
+                    weather.optDouble("windKph").takeIf { it.isFinite() },
+                    weather.optDouble("precipitationMm").takeIf { it.isFinite() }),
                 weather.getString("condition"),
                 List(items.length()) { index ->
                     val item = items.getJSONObject(index)
@@ -71,7 +79,8 @@ data class RecommendationSnapshot(
                     )
                 },
                 List(codes.length(), codes::getString),
-                List(explanations.length(), explanations::getString)
+                List(explanations.length(), explanations::getString),
+                RecommendationMapper.parseComfort(data.optJSONObject("comfort"))
             )
         }
     }

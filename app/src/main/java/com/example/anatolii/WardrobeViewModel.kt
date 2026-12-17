@@ -1,6 +1,7 @@
 package com.example.anatolii
 
 import android.app.Application
+import android.content.Context
 import android.database.sqlite.SQLiteException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +30,9 @@ class WardrobeViewModel internal constructor(
     private val getRecommendation: GetRecommendationUseCase
 ) : AndroidViewModel(application) {
     private val store = WardrobeStore(application)
+    private val cityHistory = RecentCities(application.getSharedPreferences(
+        if (binding.usesBackend) "recent_cities" else "recent_cities_fake", Context.MODE_PRIVATE
+    ))
     private var lookupJob: Job? = null
     private var weatherJob: Job? = null
     private var recommendationJob: Job? = null
@@ -44,6 +48,8 @@ class WardrobeViewModel internal constructor(
     var cityQuery by mutableStateOf("")
         private set
     var matches by mutableStateOf<LoadState<List<Location>>>(LoadState.Idle)
+        private set
+    var recentCities by mutableStateOf(cityHistory.read())
         private set
     var location by mutableStateOf<Location?>(null)
         private set
@@ -154,13 +160,21 @@ class WardrobeViewModel internal constructor(
     }
 
     fun selectCity(selected: Location) {
+        lookupJob?.cancel()
         if (selected != location) {
             clearRecommendation()
             weather = LoadState.Idle
         }
+        recentCities = cityHistory.remember(selected)
+        cityQuery = selected.name
         location = selected
         matches = LoadState.Idle
         refreshWeather()
+    }
+
+    fun clearRecentCities() {
+        cityHistory.clear()
+        recentCities = emptyList()
     }
 
     fun refreshWeather() {
@@ -306,7 +320,7 @@ class WardrobeViewModel internal constructor(
     private fun RecommendationFailure.toUiError(weatherProvider: String = "погодного сервісу"): LoadState.Error =
         LoadState.Error(when (error) {
             RecommendationError.MISSING_LOCATION -> "Спочатку знайдіть і оберіть місто."
-            RecommendationError.INVALID_PURPOSE -> "Вкажіть мету виходу до 80 символів."
+            RecommendationError.INVALID_PURPOSE -> "Уточніть мету виходу. Наприклад, «зустріч у кафе» (до 80 символів)."
             RecommendationError.EMPTY_WARDROBE -> "Додайте хоча б одну річ у гардероб."
             RecommendationError.DEVICE_OFFLINE -> "На телефоні немає підключення до інтернету."
             RecommendationError.NETWORK_UNAVAILABLE -> "Не вдалося з’єднатися із сервером FastAPI. Спробуйте ще раз."

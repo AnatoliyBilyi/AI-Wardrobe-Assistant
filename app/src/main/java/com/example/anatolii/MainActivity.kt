@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -64,6 +66,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.launch
@@ -112,8 +115,10 @@ private fun WardrobeScreen(
     val pageStates = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
     fun navigateBack() {
-        screen = if (screen == WardrobeScreenRoute.SETTINGS) WardrobeScreenRoute.MAIN
-            else WardrobeScreenRoute.SETTINGS
+        screen = when (screen) {
+            WardrobeScreenRoute.ABOUT, WardrobeScreenRoute.DIAGNOSTICS -> WardrobeScreenRoute.SETTINGS
+            else -> WardrobeScreenRoute.MAIN
+        }
     }
     BackHandler(screen != WardrobeScreenRoute.MAIN) { navigateBack() }
 
@@ -138,6 +143,7 @@ private fun WardrobeScreen(
                                     "AI Wardrobe Assistant", Modifier.weight(1f).semantics { heading() },
                                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold
                                 )
+                                TextButton(onClick = { screen = WardrobeScreenRoute.HISTORY }) { Text("Історія") }
                                 IconButton(onClick = { screen = WardrobeScreenRoute.SETTINGS }) {
                                     Icon(painterResource(R.drawable.ic_settings), contentDescription = "Налаштування")
                                 }
@@ -264,15 +270,30 @@ private fun WardrobeContent(model: WardrobeViewModel) {
 @Composable
 private fun WardrobeItemCard(item: WardrobeItem, saving: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
     Panel {
-        Text(item.name, style = MaterialTheme.typography.titleMedium)
-        val summary = remember(item) {
-            listOfNotNull(item.category.label, item.color, item.warmth.label, item.use).joinToString(" · ")
+        Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (item.isExample) {
+            Text("Приклад", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
         }
-        Text(summary)
+        val details = remember(item) { item.cardDetails() }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            WardrobeCharacteristic("Категорія", details.category)
+            WardrobeCharacteristic("Колір", item.color)
+            WardrobeCharacteristic("Теплота", item.warmth.label)
+            WardrobeCharacteristic("Сезон", details.season)
+            WardrobeCharacteristic("Призначення", details.purpose)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = onEdit, enabled = !saving) { Text("Редагувати") }
             TextButton(onClick = onDelete, enabled = !saving) { Text("Видалити") }
         }
+    }
+}
+
+@Composable
+private fun WardrobeCharacteristic(label: String, value: String?) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("$label:", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Text(value ?: "Не вказано", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -319,6 +340,24 @@ private fun RecommendationContent(model: WardrobeViewModel) {
     Panel {
         Text("Місто", style = MaterialTheme.typography.titleMedium)
         Input(model.cityQuery, "Назва міста", false, model::updateCity)
+        if (model.recentCities.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Останні міста", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = model::clearRecentCities) { Text("Очистити") }
+            }
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                model.recentCities.forEach { city ->
+                    AssistChip(
+                        onClick = { model.selectCity(city) },
+                        modifier = Modifier.widthIn(max = 230.dp),
+                        label = { Text(city.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    )
+                }
+            }
+        }
         OutlinedButton(enabled = model.matches != LoadState.Loading, onClick = model::searchCity) { Text("Знайти місто") }
         when (val matches = model.matches) {
             LoadState.Idle -> Unit
@@ -342,6 +381,12 @@ private fun RecommendationContent(model: WardrobeViewModel) {
             is LoadState.Success -> {
                 val data = forecast.value
                 Text("${data.place} · ${data.temperature} °C · ${data.condition}")
+                val details = listOfNotNull(
+                    data.feelsLike?.let { "Відчувається як $it °C" },
+                    data.windKph?.let { "Вітер $it км/год" },
+                    data.precipitationMm?.let { "Опади $it мм" }
+                )
+                if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
                 Text(
                     "${data.sourceLabel} · ${data.localTime.replace('T', ' ')} (місцевий час)",
                     style = MaterialTheme.typography.bodySmall
@@ -367,27 +412,34 @@ private fun RecommendationContent(model: WardrobeViewModel) {
             if (model.connecting) "Підключення до сервера…" else "Підбираємо речі під погоду й мету…"
         )
         is LoadState.Error -> ErrorPanel(result.message, model::retryRecommendation)
-        is LoadState.Success -> Panel(
-            containerColor = if (result.value.items.isEmpty()) MaterialTheme.colorScheme.surfaceContainer
-                else MaterialTheme.colorScheme.primaryContainer
-        ) {
-            if (result.value.items.isEmpty()) {
-                Heading("Придатного комплекту немає")
-                Text("Додайте речі для цієї погоди або змініть мету виходу.")
-            } else {
-                Heading("Ваш комплект")
-                result.value.items.forEach { item ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${item.category.label} · ${item.name}", Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodyLarge)
-                        TextButton(
-                            modifier = Modifier.semantics { contentDescription = "Підібрати без: ${item.name}" },
-                            enabled = !model.saving,
-                            onClick = { model.recommendWithout(item.id) }
-                        ) { Text("Без цієї речі") }
+        is LoadState.Success -> {
+            result.value.comfort?.let { ComfortNotice(it) }
+            Panel(
+                containerColor = if (result.value.items.isEmpty()) MaterialTheme.colorScheme.surfaceContainer
+                    else MaterialTheme.colorScheme.primaryContainer
+            ) {
+                if (result.value.items.isEmpty()) {
+                    Heading("Придатного комплекту немає")
+                    Text("Додайте речі для цієї погоди або змініть мету виходу.")
+                } else {
+                    Heading("Ваш комплект")
+                    result.value.items.forEach { item ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${item.category.label} · ${item.name}", Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyLarge)
+                            TextButton(
+                                modifier = Modifier.semantics { contentDescription = "Підібрати без: ${item.name}" },
+                                enabled = !model.saving,
+                                onClick = { model.recommendWithout(item.id) }
+                            ) { Text("Без цієї речі") }
+                        }
+                    }
+                    val hasWarning = result.value.comfort?.issues.orEmpty().isNotEmpty()
+                    val reasons = result.value.reasons.filterNot { hasWarning && it == "weather" }
+                    if (reasons.isNotEmpty()) {
+                        Text(reasons.joinToString(" · ") { reasonLabel(it) }, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                Text(result.value.reasons.joinToString(" · ") { reasonLabel(it) }, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -396,6 +448,44 @@ private fun RecommendationContent(model: WardrobeViewModel) {
             Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 color = MaterialTheme.colorScheme.error)
         }
+    }
+}
+
+@Composable
+internal fun ComfortNotice(comfort: OutfitComfort) {
+    if (comfort.issues.isEmpty() && !comfort.adjusted) return
+    val cold = comfort.issues.any { it.startsWith("warm_") || it == "whole_outfit_cold" }
+    val hot = comfort.issues.any { it.startsWith("hot_") }
+    val labels = mapOf(
+        "warm_top" to "Тепліший базовий шар",
+        "warm_bottom" to "Тепліший одяг для ніг",
+        "warm_shoes" to "Тепліше взуття",
+        "warm_outerwear" to "Тепліший верхній одяг",
+        "warm_headwear" to "Теплий головний убір",
+        "whole_outfit_cold" to "Достатню теплоізоляцію всього комплекту",
+        "hot_top" to "Легший верх",
+        "hot_bottom" to "Легший одяг для ніг",
+        "hot_shoes" to "Легше взуття",
+        "hot_outerwear" to "Легший верхній шар або комплект без нього",
+        "hot_accessory" to "Легший аксесуар або комплект без нього",
+        "rain_outerwear" to "Водостійкий верхній одяг",
+        "rain_shoes" to "Водостійке взуття",
+        "wind_outerwear" to "Вітрозахисний верхній шар",
+        "incomplete_outfit" to "Базові речі для повного комплекту"
+    )
+    Panel(
+        containerColor = if (comfort.issues.isEmpty()) MaterialTheme.colorScheme.surfaceContainer
+            else MaterialTheme.colorScheme.errorContainer
+    ) {
+        if (cold) {
+            Text("У вашому гардеробі недостатньо теплого одягу для цієї погоди", fontWeight = FontWeight.SemiBold)
+            Text("У такому одязі може бути занадто холодно.")
+        }
+        if (hot) Text("У цьому комплекті може бути занадто спекотно.", fontWeight = FontWeight.SemiBold)
+        if (!cold && !hot && comfort.issues.isNotEmpty()) Text("Комплект має обмеження для цієї погоди.")
+        val details = comfort.issues.mapNotNull(labels::get)
+        if (details.isNotEmpty()) Text("Варто додати або замінити · ${details.joinToString { it.lowercase() }}")
+        if (comfort.adjusted) Text("Показано найдоречніший доступний варіант за погодою.")
     }
 }
 

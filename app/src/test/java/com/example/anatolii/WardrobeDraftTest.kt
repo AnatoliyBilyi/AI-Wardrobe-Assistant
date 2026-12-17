@@ -21,7 +21,8 @@ class WardrobeDraftTest {
     @Test fun catalogHasDistinctValidUkrainianTemplatesForEveryGroup() {
         val drafts = WardrobeCatalog.groups.values.flatten()
         assertEquals(CatalogGroup.entries.toSet(), WardrobeCatalog.groups.keys)
-        assertEquals(drafts.size, drafts.map { it.name }.toSet().size)
+        assertEquals(drafts.size, drafts.map { catalogKey(it.name) }.toSet().size)
+        assertEquals(120, drafts.size)
         WardrobeCatalog.groups.forEach { (group, templates) ->
             assertTrue(templates.isNotEmpty())
             assertTrue(group.label.any { it in 'а'..'я' })
@@ -39,5 +40,19 @@ class WardrobeDraftTest {
         val saved = requireNotNull(draft.toItem("fixture"))
         assertTrue(draft.matchesCatalogItem(saved.copy(name = " ПУХОВА   КУРТКА ", color = " чорний ")))
         assertFalse(draft.matchesCatalogItem(saved.copy(color = "синій")))
+        val hat = WardrobeCatalog.groups.getValue(CatalogGroup.HEADWEAR).first()
+        assertTrue(hat.matchesCatalogItem(requireNotNull(hat.copy(name = "В'язана шапка").toItem("hat"))))
+    }
+
+    @Test fun examplesFormAnEditableWardrobeSubsetWithDistinctIds() {
+        val examples = WardrobeCatalog.examples
+        val catalog = WardrobeCatalog.groups.values.flatten()
+        assertEquals(18, examples.size)
+        assertEquals(examples.size, examples.map(WardrobeItem::id).toSet().size)
+        assertEquals(
+            setOf(Category.TOP, Category.BOTTOM, Category.OUTERWEAR, Category.SHOES, Category.ACCESSORY),
+            examples.map(WardrobeItem::category).toSet()
+        )
+        assertTrue(examples.all { item -> item.isExample && catalog.count { it.matchesCatalogItem(item) } == 1 })
     }
 }

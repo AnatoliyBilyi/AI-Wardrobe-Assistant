@@ -19,8 +19,10 @@ internal object RecommendationMapper {
     fun encodeRequest(request: RecommendationRequest): JSONObject {
         val wardrobe = JSONArray()
         request.items.forEach { item ->
+            val description = item.use?.let { if (it.startsWith(item.name)) it else "${item.name} · $it" }
+                ?: item.name
             wardrobe.put(JSONObject().put("id", item.id).put("category", item.category.code)
-                .put("color", item.color).put("warmth", item.warmth.code).put("use", item.use))
+                .put("color", item.color).put("warmth", item.warmth.code).put("use", description.take(80)))
         }
         val location = JSONObject().put("name", request.location.name)
             .put("latitude", request.location.latitude).put("longitude", request.location.longitude)
@@ -62,7 +64,7 @@ internal object RecommendationMapper {
                 base !in setOf(setOf(Category.TOP, Category.BOTTOM), setOf(Category.ONE_PIECE))
             ) throw JSONException("Incomplete outfit")
         }
-        return Recommendation(weather, selected, reasons)
+        return Recommendation(weather, selected, reasons, parseComfort(response.optJSONObject("comfort")))
     }
 
     fun parseWeather(response: JSONObject): Weather {
@@ -78,8 +80,18 @@ internal object RecommendationMapper {
         if (weatherCondition(code) == null) throw JSONException("Unknown weather code")
         val stale = if (response.has("stale")) response.get("stale") as? Boolean
             ?: throw JSONException("Invalid weather freshness") else false
-        return Weather(response.requiredText("place"), time, temperature, code, source, stale)
+        return Weather(
+            response.requiredText("place"), time, temperature, code, source, stale,
+            response.optionalNumber("feels_like_c"), response.optionalNumber("wind_kph"),
+            response.optionalNumber("precip_mm")
+        )
     }
+
+    fun parseComfort(value: JSONObject?): OutfitComfort? = value?.let {
+        OutfitComfort(it.strings("issues"), it.getBoolean("adjusted"))
+    }
+
+    private fun JSONObject.optionalNumber(key: String): Double? = if (isNull(key)) null else number(key).toDouble()
 
     private fun JSONObject.requiredText(key: String): String =
         (get(key) as? String)?.takeIf(String::isNotBlank) ?: throw JSONException("Invalid field")

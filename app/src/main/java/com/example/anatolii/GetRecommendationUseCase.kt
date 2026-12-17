@@ -12,7 +12,9 @@ internal class GetRecommendationUseCase(private val repository: RecommendationRe
     ): RecommendationRequest {
         val city = location ?: throw RecommendationFailure(RecommendationError.MISSING_LOCATION)
         val occasion = if (purpose == Purpose.OTHER) customPurpose.trim() else purpose.label
-        if (occasion.length !in 1..80) throw RecommendationFailure(RecommendationError.INVALID_PURPOSE)
+        if (occasion.length > 80 || occasion.count(Char::isLetter) < 2) {
+            throw RecommendationFailure(RecommendationError.INVALID_PURPOSE)
+        }
         if (items.isEmpty()) throw RecommendationFailure(RecommendationError.EMPTY_WARDROBE)
         return RecommendationRequest(city, occasion, items.toList(), excludedItemId)
     }

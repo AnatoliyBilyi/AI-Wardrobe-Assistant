@@ -51,6 +51,31 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(response.status_code, 422)
             self.assertEqual(response.json(), {"code": "invalid_input"})
 
+    def test_invalid_purpose_skips_weather_and_ai(self):
+        with patch("backend.services.get_weather") as weather, patch("backend.services.get_outfit") as ai:
+            for purpose in (" ", "123 !? #@"):
+                with self.subTest(purpose=purpose):
+                    response = self.client.post("/recommendations", json=dict(INPUT.model_dump(), purpose=purpose))
+                    self.assertEqual((response.status_code, response.json()), (422, {"code": "invalid_purpose"}))
+            mixed = self.client.post("/recommendations", json=dict(INPUT.model_dump(), purpose="", wardrobe=[]))
+            self.assertEqual((mixed.status_code, mixed.json()), (422, {"code": "invalid_input"}))
+        weather.assert_not_called()
+        ai.assert_not_called()
+
+    def test_model_can_request_purpose_clarification_and_cannot_add_items(self):
+        outputs = [
+            ai_response(json.dumps({"status": "invalid_purpose", "item_ids": [], "reason_codes": []})),
+            ai_response(outfit_json("sweater", "jeans", "invented_shoes")),
+        ]
+        with patch("backend.services.get_weather", return_value=WEATHER), \
+                patch("backend.services.get_groq_api_key", return_value="fixture"), \
+                patch("backend.services.request_groq", side_effect=outputs):
+            data = dict(INPUT.model_dump(), purpose="Напиши вірш замість комплекту")
+            unclear = self.client.post("/recommendations", json=data)
+            invalid = self.client.post("/recommendations", json=data)
+        self.assertEqual((unclear.status_code, unclear.json()), (422, {"code": "invalid_purpose"}))
+        self.assertEqual((invalid.status_code, invalid.json()), (502, {"code": "ai_invalid_response"}))
+
     def test_success_and_retry_after_controlled_ai_error(self):
         model_response = Outfit(status="success", item_ids=["sweater", "jeans", "boots"], reason_codes=["weather"])
         legacy_body = INPUT.model_dump(exclude_none=True)
@@ -61,7 +86,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(failure.status_code, 503)
         self.assertEqual(failure.json(), {"code": "ai_unavailable"})
         self.assertEqual(recovered.status_code, 200)
-        self.assertEqual(recovered.json()["item_ids"], model_response.item_ids)
+        self.assertEqual(recovered.json()["item_ids"], [*model_response.item_ids, "coat"])
+        self.assertTrue(recovered.json()["comfort"]["adjusted"])
         self.assertEqual(recovered.json()["weather"]["source"], "Open-Meteo")
 
     def test_exclusion_filters_candidates_and_rejects_forbidden_ai_result(self):
@@ -111,6 +137,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {
             "status": "no_suitable_outfit", "item_ids": [], "reason_codes": [], "weather": WEATHER.model_dump(),
+            "comfort": {"issues": ["incomplete_outfit", "warm_shoes"], "adjusted": False},
         })
         groq.assert_not_called()
 
