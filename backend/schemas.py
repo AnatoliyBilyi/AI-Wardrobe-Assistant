@@ -9,8 +9,8 @@ Category = Literal["top", "bottom", "one_piece", "outerwear", "shoes", "accessor
 Warmth = Literal["light", "medium", "warm"]
 Reason = Literal["weather", "purpose", "color", "layering", "trend"]
 WeatherCode = Literal[
-    0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67,
-    71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99,
+    0, 1, 2, 3, 4, 5, 6, 7, 9, 17, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 68, 69,
+    71, 73, 75, 77, 79, 80, 81, 82, 85, 86, 87, 88, 95, 96, 99,
 ]
 
 
@@ -52,10 +52,11 @@ class RecommendationRequest(StrictModel):
 
 class Weather(StrictModel):
     place: ShortText
-    source: Literal["Open-Meteo"] = "Open-Meteo"
+    source: Literal["Open-Meteo", "WeatherAPI.com"] = "Open-Meteo"
     local_time: Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")]
     temperature_c: float = Field(ge=-100, le=70, strict=True)
     weather_code: WeatherCode
+    stale: bool = False
 
 
 class Outfit(StrictModel):

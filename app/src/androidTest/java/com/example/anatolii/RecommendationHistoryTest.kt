@@ -21,6 +21,20 @@ class RecommendationHistoryTest {
     private val result = Recommendation(weather, listOf(item), listOf("weather", "purpose"))
 
     @Test
+    fun keepsProviderInNewSnapshotsAndReadsSnapshotsWithoutSource() {
+        val previous = requireNotNull(RecommendationSnapshot.fromResult(result))
+        val legacy = previous.toJson()
+        legacy.getJSONObject("weather").apply {
+            remove("source")
+            remove("stale")
+        }
+        assertEquals(previous, RecommendationSnapshot.fromJson(legacy.toString()))
+
+        val fromWeatherApi = previous.copy(weather = weather.copy(source = WeatherSource.WEATHER_API, stale = true))
+        assertEquals(fromWeatherApi, RecommendationSnapshot.fromJson(fromWeatherApi.toJson().toString()))
+    }
+
+    @Test
     fun migratesV1WithoutChangingWardrobeAndKeepsImmutableHistoryAfterReopen() = withTestDatabase { context ->
         SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("wardrobe.db"), null).use { db ->
             db.execSQL(

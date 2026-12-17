@@ -12,7 +12,7 @@ internal class FakeRecommendationRepository : RecommendationRepository {
     }
 
     override suspend fun weather(location: Location): Weather =
-        Weather(location.name, "2026-12-15T10:00", 8.0, 3)
+        Weather(location.name, "2026-12-15T10:00", 8.0, 3, source = WeatherSource.FAKE)
 
     override suspend fun recommend(request: RecommendationRequest): Recommendation {
         if (request.location == errorCity) throw RecommendationFailure(RecommendationError.AI_UNAVAILABLE)

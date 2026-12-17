@@ -5,7 +5,7 @@ from pathlib import Path
 ENV_FILE = Path(__file__).with_name(".env")
 DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b"
 DEFAULT_GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-DEFAULT_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+WEATHER_API_CURRENT_URL = "https://api.weatherapi.com/v1/current.json"
 DEFAULT_GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 
 

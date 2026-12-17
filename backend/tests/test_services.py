@@ -1,9 +1,13 @@
 import json
 import unittest
+from concurrent.futures import Future, ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
 from http.client import IncompleteRead
 from io import BytesIO
 from socket import EAI_NONAME, gaierror
 from ssl import SSLCertVerificationError
+from threading import Event
 from urllib.parse import parse_qs, urlsplit
 from urllib.error import HTTPError, URLError
 from unittest.mock import MagicMock, patch
@@ -83,31 +87,12 @@ class ProviderTests(unittest.TestCase):
             self.assertIn(diagnostic, log.output[0])
             self.assertNotIn("private", log.output[0])
 
-    def test_forecast_keeps_override_query_and_replaces_conflicting_parameters(self):
-        url = "https://example.invalid/v1/forecast?apikey=fixture&latitude=0"
-        raw = {"current": {"time": WEATHER.local_time, "temperature_2m": 2, "weather_code": 3}}
-        with patch.dict("os.environ", {"OPEN_METEO_FORECAST_URL": url}), \
-                patch("backend.services.build_opener") as create:
-            create.return_value.open.return_value = BytesIO(json.dumps(raw).encode())
-            self.assertEqual(services.get_weather(LOCATION), WEATHER)
-        request = create.return_value.open.call_args.args[0]
-        query = parse_qs(urlsplit(request.full_url).query)
-        self.assertEqual(query["apikey"], ["fixture"])
-        self.assertEqual(query["latitude"], ["49.84"])
-        self.assertEqual(query["current"], ["temperature_2m,weather_code"])
-
-    def test_blank_forecast_override_uses_the_default_endpoint(self):
-        raw = {"current": {"time": WEATHER.local_time, "temperature_2m": 2, "weather_code": 3}}
-        with patch.dict("os.environ", {"OPEN_METEO_FORECAST_URL": " "}), \
-                patch("backend.services.request_json", return_value=raw) as request:
-            self.assertEqual(services.get_weather(LOCATION), WEATHER)
-        self.assertEqual(request.call_args.args[1], services.DEFAULT_FORECAST_URL)
-
     def test_invalid_forecast_json_is_502_and_only_the_category_is_logged(self):
-        with patch("backend.services.build_opener") as create, self.assertLogs("backend.services") as log:
+        with patch.dict("os.environ", {"WEATHER_API_KEY": "fixture"}), \
+                patch("backend.services.build_opener") as create, self.assertLogs("backend.services") as log:
             create.return_value.open.return_value = BytesIO(b"<html>private upstream body</html>")
             with self.assertRaises(services.ServiceError) as failure:
-                services.get_weather(LOCATION)
+                services.fetch_current_weather(LOCATION)
         self.assertEqual((502, "weather_invalid_response"), (failure.exception.status, failure.exception.code))
         self.assertIn("operation=forecast kind=invalid_json_or_size", log.output[0])
         self.assertNotIn("private", log.output[0])
@@ -126,11 +111,12 @@ class ProviderTests(unittest.TestCase):
         self.assertIn("elapsed_ms=6000", log.output[0])
 
     def test_incomplete_forecast_body_is_classified_without_logging_its_content(self):
-        with patch("backend.services.build_opener") as create, self.assertLogs("backend.services") as log:
+        with patch.dict("os.environ", {"WEATHER_API_KEY": "fixture"}), \
+                patch("backend.services.build_opener") as create, self.assertLogs("backend.services") as log:
             stream = create.return_value.open.return_value.__enter__.return_value
             stream.read.side_effect = IncompleteRead(b"private partial body", 20)
             with self.assertRaises(services.ServiceError) as failure:
-                services.get_weather(LOCATION)
+                services.fetch_current_weather(LOCATION)
         self.assertEqual((502, "weather_invalid_response"), (failure.exception.status, failure.exception.code))
         self.assertIn("kind=incomplete_read", log.output[0])
         self.assertNotIn("private", log.output[0])
@@ -141,17 +127,96 @@ class ProviderTests(unittest.TestCase):
                 RecommendationRequest(location=LOCATION, purpose=purpose, wardrobe=wardrobe)
 
     def test_weather_uses_selected_coordinates(self):
-        raw = {"current": {"time": WEATHER.local_time, "temperature_2m": 2, "weather_code": 3}}
-        with patch("backend.services.request_json", return_value=raw) as request:
-            self.assertEqual(services.get_weather(LOCATION), WEATHER)
-        self.assertEqual(request.call_args.kwargs["params"]["latitude"], 49.84)
-        self.assertEqual(request.call_args.kwargs["params"]["longitude"], 24.03)
+        raw = {"current": {"last_updated": "2026-12-15 13:00", "temp_c": 2, "condition": {"code": 1183}}}
+        with patch.dict("os.environ", {"WEATHER_API_KEY": "fixture"}), patch("backend.services.build_opener") as create:
+            create.return_value.open.return_value = BytesIO(json.dumps(raw).encode())
+            result = services.fetch_current_weather(LOCATION)
+        url = urlsplit(create.return_value.open.call_args.args[0].full_url)
+        self.assertEqual((url.scheme, url.hostname, url.path), ("https", "api.weatherapi.com", "/v1/current.json"))
+        self.assertEqual(parse_qs(url.query), {"key": ["fixture"], "q": ["49.84,24.03"]})
+        self.assertEqual((result.source, result.local_time, result.temperature_c, result.weather_code),
+                         ("WeatherAPI.com", WEATHER.local_time, 2, 61))
 
     def test_weather_rejects_missing_or_out_of_range_data(self):
-        for raw in ({}, {"current": {"time": WEATHER.local_time, "temperature_2m": 100, "weather_code": 3}}):
-            with self.subTest(response=raw), patch("backend.services.request_json", return_value=raw):
+        for temp, code in ((100, 1000), (2, 9999), (2, "1000")):
+            raw = {"current": {"last_updated": "2026-12-15 13:00", "temp_c": temp, "condition": {"code": code}}}
+            with self.subTest(code=code), patch.dict("os.environ", {"WEATHER_API_KEY": "fixture"}), \
+                    patch("backend.services.request_json", return_value=raw):
                 with self.assertRaisesRegex(services.ServiceError, "weather_invalid_response"):
-                    services.get_weather(LOCATION)
+                    services.fetch_current_weather(LOCATION)
+
+    def test_weather_missing_key_never_calls_provider(self):
+        with patch.dict("os.environ", {"WEATHER_API_KEY": ""}), patch("backend.services.request_json") as request:
+            with self.assertRaisesRegex(services.ServiceError, "weather_unavailable"):
+                services.fetch_current_weather(LOCATION)
+        request.assert_not_called()
+
+    def test_weather_rate_limit_uses_retry_after_without_retry_or_secret_logs(self):
+        url = "https://api.weatherapi.com/v1/current.json"
+        error = HTTPError(url, 429, "Too Many Requests", {"Retry-After": "90"}, BytesIO())
+        with patch("backend.services.build_opener") as create, self.assertLogs("backend.services") as log:
+            create.return_value.open.side_effect = error
+            with self.assertRaises(services.WeatherRateLimited) as failure:
+                services.request_json("weather", url, params={"key": "fixture-key"}, operation="forecast")
+        self.assertEqual(failure.exception.delay, 90)
+        self.assertEqual(create.return_value.open.call_count, 1)
+        self.assertNotIn("fixture-key", " ".join(log.output))
+        self.assertEqual(services.retry_after_seconds(None), 300)
+        now = datetime(2026, 12, 17, tzinfo=UTC)
+        with patch("backend.services.datetime") as clock:
+            clock.now.return_value = now
+            self.assertEqual(services.retry_after_seconds(format_datetime(now + timedelta(seconds=120), usegmt=True)), 120)
+
+    def test_weather_cache_reuses_coordinates_and_honors_global_cooldown(self):
+        cache = services.WeatherCache()
+        other = Location(name="Київ", latitude=50.45, longitude=30.52)
+        with patch("backend.services.monotonic") as clock, \
+                patch("backend.services.fetch_current_weather", side_effect=[WEATHER, services.WeatherRateLimited(1200), WEATHER]) as fetch:
+            clock.return_value = 0
+            self.assertFalse(cache.get(LOCATION).stale)
+            clock.return_value = 899
+            self.assertEqual(cache.get(LOCATION.model_copy(update={"name": "Lviv"})).place, "Lviv")
+            fetch.assert_called_once()
+            clock.return_value = 900
+            self.assertTrue(cache.get(LOCATION).stale)
+            with self.assertRaisesRegex(services.ServiceError, "weather_unavailable"):
+                cache.get(other)
+            clock.return_value = 1800
+            with self.assertRaisesRegex(services.ServiceError, "weather_unavailable"):
+                cache.get(LOCATION)
+            self.assertEqual(fetch.call_count, 2)
+            clock.return_value = 2100
+            self.assertFalse(cache.get(other).stale)
+            self.assertEqual(fetch.call_count, 3)
+
+    def test_weather_cache_coalesces_concurrent_requests_for_the_same_coordinates(self):
+        cache = services.WeatherCache()
+        started, joined, release = Event(), Event(), Event()
+
+        class ObservedFuture(Future):
+            def result(self, timeout=None):
+                if not self.done():
+                    joined.set()
+                return super().result(timeout)
+
+        def load_weather(_):
+            started.set()
+            if not release.wait(3):
+                raise AssertionError("Provider call did not complete")
+            return WEATHER
+
+        with patch("backend.services.Future", ObservedFuture), \
+                patch("backend.services.fetch_current_weather", side_effect=load_weather) as fetch, \
+                ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(cache.get, LOCATION)
+            self.assertTrue(started.wait(2))
+            second = pool.submit(cache.get, LOCATION)
+            try:
+                self.assertTrue(joined.wait(2))
+            finally:
+                release.set()
+            self.assertEqual(first.result(3), second.result(3))
+            fetch.assert_called_once()
 
     def test_geocoding_preserves_regions_and_empty_results(self):
         rows = [{"name": "Львів", "latitude": 49.84, "longitude": 24.03, "admin1": "Львівська область"}]

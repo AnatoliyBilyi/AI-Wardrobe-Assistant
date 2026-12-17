@@ -22,6 +22,22 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class WardrobeMvpTest {
+    @Test fun parsesActualWeatherProviderAndMarksStaleData() {
+        val payload = JSONObject("""{"place":"Львів","local_time":"2026-12-17T12:00",
+            "source":"WeatherAPI.com","temperature_c":2.5,"weather_code":68,"stale":true}""")
+        val weather = RecommendationMapper.parseWeather(payload)
+        assertEquals(WeatherSource.WEATHER_API, weather.source)
+        assertEquals("WeatherAPI.com · з кешу", weather.sourceLabel)
+        assertEquals("дощ зі снігом", weather.condition)
+
+        payload.put("source", "Open-Meteo").remove("stale")
+        val legacy = RecommendationMapper.parseWeather(payload)
+        assertEquals(WeatherSource.OPEN_METEO, legacy.source)
+        assertFalse(legacy.stale)
+        payload.put("source", "unknown")
+        assertThrows(JSONException::class.java) { RecommendationMapper.parseWeather(payload) }
+    }
+
     @Test fun catalogTypesAreSentInExistingUseFieldAndIdsResolveToUkrainianNames() {
         val groups = listOf(CatalogGroup.TOPS, CatalogGroup.BOTTOMS, CatalogGroup.SHOES, CatalogGroup.HEADWEAR)
         val items = groups.mapIndexed { index, group ->

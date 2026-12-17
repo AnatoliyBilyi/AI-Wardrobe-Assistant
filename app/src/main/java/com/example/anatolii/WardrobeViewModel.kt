@@ -149,7 +149,7 @@ class WardrobeViewModel internal constructor(
         }
         matches = LoadState.Loading
         lookupJob = viewModelScope.launch {
-            matches = fetch { binding.repository.search(input) }
+            matches = fetch(weatherProvider = WeatherSource.OPEN_METEO.label) { binding.repository.search(input) }
         }
     }
 
@@ -295,13 +295,15 @@ class WardrobeViewModel internal constructor(
         recommendation = LoadState.Idle
     }
 
-    private suspend fun <T> fetch(action: suspend () -> T): LoadState<T> = try {
+    private suspend fun <T> fetch(
+        weatherProvider: String = "погодного сервісу", action: suspend () -> T
+    ): LoadState<T> = try {
         LoadState.Success(action())
     } catch (failure: RecommendationFailure) {
-        failure.toUiError()
+        failure.toUiError(weatherProvider)
     }
 
-    private fun RecommendationFailure.toUiError(): LoadState.Error =
+    private fun RecommendationFailure.toUiError(weatherProvider: String = "погодного сервісу"): LoadState.Error =
         LoadState.Error(when (error) {
             RecommendationError.MISSING_LOCATION -> "Спочатку знайдіть і оберіть місто."
             RecommendationError.INVALID_PURPOSE -> "Вкажіть мету виходу до 80 символів."
@@ -310,8 +312,8 @@ class WardrobeViewModel internal constructor(
             RecommendationError.NETWORK_UNAVAILABLE -> "Не вдалося з’єднатися із сервером FastAPI. Спробуйте ще раз."
             RecommendationError.BACKEND_NOT_CONFIGURED -> "Адресу сервера не задано для цієї збірки."
             RecommendationError.INVALID_INPUT -> "Сервер відхилив дані. Перевірте гардероб, місто й мету."
-            RecommendationError.WEATHER_UNAVAILABLE -> "Сервер FastAPI не зміг отримати дані від Open-Meteo. Спробуйте ще раз."
-            RecommendationError.WEATHER_INVALID_RESPONSE -> "Сервер FastAPI отримав некоректні дані від Open-Meteo."
+            RecommendationError.WEATHER_UNAVAILABLE -> "Сервер FastAPI не зміг отримати дані від $weatherProvider. Спробуйте ще раз."
+            RecommendationError.WEATHER_INVALID_RESPONSE -> "Сервер FastAPI отримав некоректні дані від $weatherProvider."
             RecommendationError.AI_UNAVAILABLE -> "Сервер FastAPI не зміг отримати рекомендацію від Groq."
             RecommendationError.AI_INVALID_RESPONSE -> "Сервер FastAPI отримав некоректну рекомендацію від Groq."
             RecommendationError.INVALID_RESPONSE -> "Сервер повернув некоректні дані. Спробуйте ще раз."

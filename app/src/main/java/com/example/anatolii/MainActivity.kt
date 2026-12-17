@@ -343,7 +343,7 @@ private fun RecommendationContent(model: WardrobeViewModel) {
                 val data = forecast.value
                 Text("${data.place} · ${data.temperature} °C · ${data.condition}")
                 Text(
-                    "Open-Meteo · ${data.localTime.replace('T', ' ')} (місцевий час)",
+                    "${data.sourceLabel} · ${data.localTime.replace('T', ' ')} (місцевий час)",
                     style = MaterialTheme.typography.bodySmall
                 )
             }

@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from backend.main import app
 from backend.schemas import Outfit
-from backend.services import ServiceError
+from backend.services import ServiceError, WeatherCache
 from backend.tests.test_services import INPUT, WEATHER, ai_response, outfit_json
 
 
@@ -16,6 +16,23 @@ class ApiTests(unittest.TestCase):
 
     def tearDown(self):
         self.client.close()
+
+    def test_weather_and_recommendation_share_weather_api_cache(self):
+        outlet = Outfit(status="success", item_ids=["sweater", "jeans", "boots"], reason_codes=["weather"])
+        current = WEATHER.model_copy(update={"source": "WeatherAPI.com"})
+        with (
+            patch("backend.services.weather_cache", WeatherCache()),
+            patch("backend.services.fetch_current_weather", return_value=current) as fetch,
+            patch("backend.services.get_outfit", return_value=outlet),
+        ):
+            outside = self.client.get("/weather", params={
+                "name": INPUT.location.name, "latitude": INPUT.location.latitude, "longitude": INPUT.location.longitude,
+            })
+            recommendation = self.client.post("/recommendations", json=INPUT.model_dump())
+        self.assertEqual((outside.status_code, recommendation.status_code), (200, 200))
+        self.assertEqual(outside.json()["source"], "WeatherAPI.com")
+        self.assertEqual(recommendation.json()["weather"], outside.json())
+        fetch.assert_called_once()
 
     def test_health_and_openapi(self):
         self.assertEqual(self.client.get("/health").json(), {"status": "ok"})

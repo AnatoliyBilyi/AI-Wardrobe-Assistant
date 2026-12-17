@@ -68,14 +68,17 @@ internal object RecommendationMapper {
     fun parseWeather(response: JSONObject): Weather {
         val time = response.requiredText("local_time")
         val temperature = response.number("temperature_c").toDouble()
-        if (response.requiredText("source") != "Open-Meteo" || !LOCAL_TIME.matches(time) || temperature !in -100.0..70.0) {
+        val source = WeatherSource.fromLabel(response.requiredText("source")) ?: throw JSONException("Unknown weather source")
+        if (!LOCAL_TIME.matches(time) || temperature !in -100.0..70.0) {
             throw JSONException("Invalid weather")
         }
         val rawCode = response.number("weather_code")
         val code = rawCode.toInt()
         if (rawCode.toDouble() != code.toDouble()) throw JSONException("Invalid weather code")
         if (weatherCondition(code) == null) throw JSONException("Unknown weather code")
-        return Weather(response.requiredText("place"), time, temperature, code)
+        val stale = if (response.has("stale")) response.get("stale") as? Boolean
+            ?: throw JSONException("Invalid weather freshness") else false
+        return Weather(response.requiredText("place"), time, temperature, code, source, stale)
     }
 
     private fun JSONObject.requiredText(key: String): String =

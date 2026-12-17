@@ -128,7 +128,7 @@ private fun HistoryDetails(record: RecommendationHistory, canDelete: Boolean, de
             Text(historyDate(record.createdAt), style = MaterialTheme.typography.bodySmall)
             Text("Мета · ${record.purpose}")
             Text("${weather.place} · ${weather.temperature} °C · ${snapshot.weatherCondition}")
-            Text("Open-Meteo · ${weather.localTime.replace('T', ' ')} (місцевий час)",
+            Text("${weather.sourceLabel} · ${weather.localTime.replace('T', ' ')} (місцевий час)",
                 style = MaterialTheme.typography.bodySmall)
         }
         Panel {

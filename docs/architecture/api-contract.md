@@ -1,15 +1,17 @@
 # HTTP-контракт
 
-Документ описує контракт коду в `main`, включно з розширенням ЛР3 у `backend/schemas.py` та `backend/services.py`. Локальний Swagger доступний у `/docs`. Поточна схема OpenAPI на Render не містить поля `excluded_item_id`.
+Контракт визначено в `backend/schemas.py` та `backend/services.py`. Схема локального FastAPI доступна в `/docs`. Виключення речі передається через необов’язкове поле `excluded_item_id`.
 
-Для ЛР6 заплановано додати двогодинний прогноз Open-Meteo до серверного контексту наявного `POST /recommendations`. Формат запиту залишається чинним. Сумісні необов’язкові поля відповіді, якщо вони знадобляться для пояснення або позначення базового режиму, слід описати після реалізації.
+Для ЛР6 заплановано додати двогодинний прогноз WeatherAPI.com до серверного контексту наявного `POST /recommendations`. Формат запиту залишається чинним. Сумісні необов’язкові поля відповіді, якщо вони знадобляться для пояснення або позначення базового режиму, слід описати після реалізації.
+
+У відповідях `/weather` і `/recommendations` поле `source` називає фактичного провайдера. `local_time` містить місцевий час оновлення даних провайдером, `stale: true` позначає кешовані дані під час збою. Коди WeatherAPI.com зводяться до погодних категорій WMO. Android 1.2 вимагає `Open-Meteo`, тому змінювати провайдера на сервері слід після оновлення клієнта.
 
 | Метод і шлях | Вхід і результат |
 | --- | --- |
 | `GET /health` | `200 {"status":"ok"}` для процесу FastAPI |
 | `GET /locations?query=Львів` | Запит від 2 до 80 символів. До шести збігів Open-Meteo з `name`, `latitude`, `longitude`, `region`, `country`. `[]` означає відсутність збігів |
-| `GET /weather?name=Львів&latitude=49.842&longitude=24.032` | Поточний погодний зріз для координат містить `place`, `source`, `local_time`, `temperature_c`, `weather_code` |
-| `POST /recommendations` | Приймає `location`, `purpose`, `wardrobe` та необов’язковий `excluded_item_id` у ЛР3. Сервер отримує свіжу погоду за координатами й повертає її з результатом |
+| `GET /weather?name=Львів&latitude=49.842&longitude=24.032` | Поточний погодний зріз для координат містить `place`, `source`, `local_time`, `temperature_c`, `weather_code` і `stale` |
+| `POST /recommendations` | Приймає `location`, `purpose`, `wardrobe` та необов’язковий `excluded_item_id`. Повертає комплект і погодні дані з того самого кешу, що й `/weather` |
 
 У `location` обов’язкові `name`, широта від −90 до 90 і довгота від −180 до 180. У гардеробі від 1 до 100 речей зі стабільними унікальними `id` (латиниця, цифри, `_`, `-`, до 48 символів). Обов’язкові `category`, `color` і `warmth`, необов’язковий `use`. Назва речі зберігається локально. Текстові поля мають до 80 символів. Категорії — `top`, `bottom`, `one_piece`, `outerwear`, `shoes`, `accessory`. Теплота — `light`, `medium`, `warm`.
 
@@ -49,7 +51,8 @@
   "reason_codes": ["weather", "purpose"],
   "weather": {
     "place": "Львів",
-    "source": "Open-Meteo",
+    "source": "WeatherAPI.com",
+    "stale": false,
     "local_time": "2026-12-15T15:30",
     "temperature_c": 1.5,
     "weather_code": 3

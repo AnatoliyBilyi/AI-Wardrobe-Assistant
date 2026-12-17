@@ -25,6 +25,8 @@ data class RecommendationSnapshot(
             .put("localTime", weather.localTime)
             .put("temperature", weather.temperature)
             .put("code", weather.code)
+            .put("source", weather.source.label)
+            .put("stale", weather.stale)
             .put("condition", weatherCondition))
         .put("items", JSONArray(items.map { item ->
             JSONObject()
@@ -55,7 +57,10 @@ data class RecommendationSnapshot(
             val explanations = data.getJSONArray("explanations")
             return RecommendationSnapshot(
                 Weather(weather.getString("place"), weather.getString("localTime"),
-                    weather.getDouble("temperature"), weather.getInt("code")),
+                    weather.getDouble("temperature"), weather.getInt("code"),
+                    WeatherSource.fromLabel(weather.optString("source", WeatherSource.OPEN_METEO.label))
+                        ?: throw org.json.JSONException("Unknown weather source"),
+                    weather.optBoolean("stale", false)),
                 weather.getString("condition"),
                 List(items.length()) { index ->
                     val item = items.getJSONObject(index)
