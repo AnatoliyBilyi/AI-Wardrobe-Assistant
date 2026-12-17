@@ -55,6 +55,11 @@ class WardrobeViewModel internal constructor(
         private set
     var recommendation by mutableStateOf<LoadState<Recommendation>>(LoadState.Idle)
         private set
+    var connecting by mutableStateOf(false)
+        private set
+    var backendCheck by mutableStateOf<LoadState<Unit>>(LoadState.Idle)
+        private set
+    internal val usesBackend: Boolean get() = binding.usesBackend
     var recommendationStorageError by mutableStateOf<String?>(null)
         private set
     var history by mutableStateOf<LoadState<List<RecommendationHistory>>>(LoadState.Idle)
@@ -79,13 +84,18 @@ class WardrobeViewModel internal constructor(
         }
     }
 
-    fun saveItem(draft: ItemDraft, existing: WardrobeItem?, onSaved: () -> Unit) {
+    fun saveItem(draft: ItemDraft, existing: WardrobeItem?, fromCatalog: Boolean = false, onSaved: () -> Unit) {
         val item = if (existing == null) draft.toItem() else draft.toItem(existing.id)
         if (item == null) {
             storageError = "Вкажіть назву та колір. Максимум — 80 символів у полі."
             return
         }
-        if (existing == null && (wardrobe as? LoadState.Success)?.value.orEmpty().size >= 100) {
+        val items = (wardrobe as? LoadState.Success)?.value.orEmpty()
+        if (fromCatalog && existing == null && items.any(draft::matchesCatalogItem)) {
+            storageError = "Така річ уже є в гардеробі."
+            return
+        }
+        if (existing == null && items.size >= 100) {
             storageError = "У гардеробі може бути до 100 речей."
             return
         }
@@ -183,6 +193,16 @@ class WardrobeViewModel internal constructor(
 
     fun retryRecommendation() = requestRecommendation(retryExcludedItemId)
 
+    fun checkBackend() {
+        if (!usesBackend || backendCheck == LoadState.Loading) return
+        backendCheck = LoadState.Loading
+        viewModelScope.launch { backendCheck = fetch { getRecommendation.checkBackend() } }
+    }
+
+    fun loadHistoryIfNeeded() {
+        if (history == LoadState.Idle) refreshHistory()
+    }
+
     fun refreshHistory() {
         if (historyChanging) return
         historyReadJob?.cancel()
@@ -240,9 +260,11 @@ class WardrobeViewModel internal constructor(
         }
         val requestId = UUID.randomUUID().toString()
         recommendation = LoadState.Loading
+        connecting = usesBackend
         recommendationJob = viewModelScope.launch {
-            val result = fetch { getRecommendation(request) }
+            val result = fetch { getRecommendation(request) { connecting = usesBackend && it } }
             ensureActive()
+            connecting = false
             if (result is LoadState.Success) {
                 retryExcludedItemId = null
                 weatherJob?.cancel()
@@ -267,6 +289,7 @@ class WardrobeViewModel internal constructor(
 
     private fun clearRecommendation() {
         recommendationJob?.cancel()
+        connecting = false
         retryExcludedItemId = null
         recommendationStorageError = null
         recommendation = LoadState.Idle
@@ -283,14 +306,16 @@ class WardrobeViewModel internal constructor(
             RecommendationError.MISSING_LOCATION -> "Спочатку знайдіть і оберіть місто."
             RecommendationError.INVALID_PURPOSE -> "Вкажіть мету виходу до 80 символів."
             RecommendationError.EMPTY_WARDROBE -> "Додайте хоча б одну річ у гардероб."
-            RecommendationError.NETWORK_UNAVAILABLE -> "Немає з’єднання із сервером. Перевірте мережу та спробуйте ще раз."
+            RecommendationError.DEVICE_OFFLINE -> "На телефоні немає підключення до інтернету."
+            RecommendationError.NETWORK_UNAVAILABLE -> "Не вдалося з’єднатися із сервером FastAPI. Спробуйте ще раз."
             RecommendationError.BACKEND_NOT_CONFIGURED -> "Адресу сервера не задано для цієї збірки."
             RecommendationError.INVALID_INPUT -> "Сервер відхилив дані. Перевірте гардероб, місто й мету."
-            RecommendationError.WEATHER_UNAVAILABLE -> "Погодний сервіс тимчасово недоступний."
-            RecommendationError.WEATHER_INVALID_RESPONSE -> "Погодний сервіс повернув некоректні дані."
-            RecommendationError.AI_UNAVAILABLE -> "AI-стиліст тимчасово недоступний."
-            RecommendationError.AI_INVALID_RESPONSE -> "AI-стиліст повернув некоректну рекомендацію."
+            RecommendationError.WEATHER_UNAVAILABLE -> "Сервер FastAPI не зміг отримати дані від Open-Meteo. Спробуйте ще раз."
+            RecommendationError.WEATHER_INVALID_RESPONSE -> "Сервер FastAPI отримав некоректні дані від Open-Meteo."
+            RecommendationError.AI_UNAVAILABLE -> "Сервер FastAPI не зміг отримати рекомендацію від Groq."
+            RecommendationError.AI_INVALID_RESPONSE -> "Сервер FastAPI отримав некоректну рекомендацію від Groq."
             RecommendationError.INVALID_RESPONSE -> "Сервер повернув некоректні дані. Спробуйте ще раз."
-            RecommendationError.BACKEND_ERROR -> "Запит до сервера не виконано. Спробуйте ще раз."
+            RecommendationError.BACKEND_UNAVAILABLE -> "Сервер FastAPI тимчасово недоступний. Спробуйте ще раз."
+            RecommendationError.BACKEND_ERROR -> "FastAPI не зміг виконати запит. Спробуйте ще раз."
         })
 }

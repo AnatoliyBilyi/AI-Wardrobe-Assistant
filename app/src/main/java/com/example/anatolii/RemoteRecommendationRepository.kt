@@ -6,12 +6,14 @@ import org.json.JSONException
 import org.json.JSONObject
 
 internal class RemoteRecommendationRepository(private val api: WardrobeApi) : RecommendationRepository {
+    override suspend fun checkBackend() = read { api.checkBackend() }
+
     override suspend fun search(query: String): List<Location> = read {
-        RecommendationMapper.parseLocations(api.search(query))
+        RecommendationMapper.parseLocations(retryBackendRead(2) { api.search(query) })
     }
 
     override suspend fun weather(location: Location): Weather = read {
-        RecommendationMapper.parseWeather(JSONObject(api.weather(location)))
+        RecommendationMapper.parseWeather(JSONObject(retryBackendRead(2) { api.weather(location) }))
     }
 
     override suspend fun recommend(request: RecommendationRequest): Recommendation = read {

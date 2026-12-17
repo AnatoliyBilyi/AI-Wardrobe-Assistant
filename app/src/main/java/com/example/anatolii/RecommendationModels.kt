@@ -42,8 +42,12 @@ data class RecommendationRequest(
 
 enum class RecommendationError {
     MISSING_LOCATION, INVALID_PURPOSE, EMPTY_WARDROBE,
-    NETWORK_UNAVAILABLE, BACKEND_NOT_CONFIGURED, INVALID_INPUT, WEATHER_UNAVAILABLE,
-    WEATHER_INVALID_RESPONSE, AI_UNAVAILABLE, AI_INVALID_RESPONSE, BACKEND_ERROR, INVALID_RESPONSE
+    DEVICE_OFFLINE, NETWORK_UNAVAILABLE, BACKEND_NOT_CONFIGURED, INVALID_INPUT, WEATHER_UNAVAILABLE,
+    WEATHER_INVALID_RESPONSE, AI_UNAVAILABLE, AI_INVALID_RESPONSE, BACKEND_UNAVAILABLE,
+    BACKEND_ERROR, INVALID_RESPONSE
 }
 
-class RecommendationFailure(val error: RecommendationError) : Exception()
+class RecommendationFailure(
+    val error: RecommendationError,
+    internal val connectionFailedBeforeSend: Boolean = false
+) : Exception()

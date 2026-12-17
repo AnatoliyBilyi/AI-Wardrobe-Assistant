@@ -1,5 +1,11 @@
 import json
 import unittest
+from http.client import IncompleteRead
+from io import BytesIO
+from socket import EAI_NONAME, gaierror
+from ssl import SSLCertVerificationError
+from urllib.parse import parse_qs, urlsplit
+from urllib.error import HTTPError, URLError
 from unittest.mock import MagicMock, patch
 
 import requests
@@ -29,6 +35,106 @@ def outfit_json(*ids: str) -> str:
 
 
 class ProviderTests(unittest.TestCase):
+    def test_weather_transport_retries_temporary_gateway_failure(self):
+        url = "https://example.invalid/v1/forecast"
+        first = HTTPError(url, 503, "Temporary", {}, BytesIO())
+        with patch("backend.services.build_opener") as create, patch("backend.services.sleep"), \
+                self.assertLogs("backend.services") as log:
+            create.return_value.open.side_effect = [first, BytesIO(b'{"current": {}}')]
+            self.assertEqual(services.request_json("weather", url, operation="forecast"), {"current": {}})
+        self.assertEqual(create.return_value.open.call_count, 2)
+        self.assertIn("operation=forecast status=503", log.output[0])
+
+    def test_weather_transport_does_not_retry_http_403_or_log_the_url(self):
+        url = "https://example.invalid/v1/forecast?marker=redacted"
+        with patch("backend.services.build_opener") as create, self.assertLogs("backend.services") as log:
+            create.return_value.open.side_effect = HTTPError(url, 403, "Forbidden", {}, BytesIO())
+            with self.assertRaises(services.ServiceError) as failure:
+                services.request_json("weather", url, operation="forecast")
+        self.assertEqual((503, "weather_unavailable"), (failure.exception.status, failure.exception.code))
+        self.assertEqual(create.return_value.open.call_count, 1)
+        self.assertIn("operation=forecast status=403", log.output[0])
+        self.assertNotIn("marker", log.output[0])
+
+    def test_weather_transport_limits_connection_retries(self):
+        url = "https://example.invalid/v1/search"
+        with patch("backend.services.build_opener") as create, patch("backend.services.sleep"), \
+                self.assertLogs("backend.services") as log:
+            create.return_value.open.side_effect = URLError(ConnectionResetError())
+            with self.assertRaises(services.ServiceError):
+                services.request_json("weather", url, operation="geocoding")
+        self.assertEqual(create.return_value.open.call_count, 2)
+        self.assertIn("operation=geocoding stage=connect_or_headers kind=ConnectionResetError", log.output[-1])
+
+    def test_weather_transport_records_dns_and_tls_codes_without_error_text(self):
+        tls_error = SSLCertVerificationError(1, "private certificate details")
+        tls_error.verify_code = 20
+        for reason, diagnostic in (
+            (gaierror(EAI_NONAME, "private DNS name"), f"kind=gaierror errno={EAI_NONAME}"),
+            (tls_error, "kind=SSLCertVerificationError errno=1 tls_verify_code=20"),
+        ):
+            with self.subTest(diagnostic=diagnostic), patch("backend.services.build_opener") as create, \
+                    self.assertLogs("backend.services") as log:
+                create.return_value.open.side_effect = URLError(reason)
+                with self.assertRaises(services.ServiceError) as failure:
+                    services.request_json("weather", "https://example.invalid/v1/forecast", operation="forecast")
+            self.assertEqual(failure.exception.code, "weather_unavailable")
+            self.assertEqual(create.return_value.open.call_count, 1)
+            self.assertIn(diagnostic, log.output[0])
+            self.assertNotIn("private", log.output[0])
+
+    def test_forecast_keeps_override_query_and_replaces_conflicting_parameters(self):
+        url = "https://example.invalid/v1/forecast?apikey=fixture&latitude=0"
+        raw = {"current": {"time": WEATHER.local_time, "temperature_2m": 2, "weather_code": 3}}
+        with patch.dict("os.environ", {"OPEN_METEO_FORECAST_URL": url}), \
+                patch("backend.services.build_opener") as create:
+            create.return_value.open.return_value = BytesIO(json.dumps(raw).encode())
+            self.assertEqual(services.get_weather(LOCATION), WEATHER)
+        request = create.return_value.open.call_args.args[0]
+        query = parse_qs(urlsplit(request.full_url).query)
+        self.assertEqual(query["apikey"], ["fixture"])
+        self.assertEqual(query["latitude"], ["49.84"])
+        self.assertEqual(query["current"], ["temperature_2m,weather_code"])
+
+    def test_blank_forecast_override_uses_the_default_endpoint(self):
+        raw = {"current": {"time": WEATHER.local_time, "temperature_2m": 2, "weather_code": 3}}
+        with patch.dict("os.environ", {"OPEN_METEO_FORECAST_URL": " "}), \
+                patch("backend.services.request_json", return_value=raw) as request:
+            self.assertEqual(services.get_weather(LOCATION), WEATHER)
+        self.assertEqual(request.call_args.args[1], services.DEFAULT_FORECAST_URL)
+
+    def test_invalid_forecast_json_is_502_and_only_the_category_is_logged(self):
+        with patch("backend.services.build_opener") as create, self.assertLogs("backend.services") as log:
+            create.return_value.open.return_value = BytesIO(b"<html>private upstream body</html>")
+            with self.assertRaises(services.ServiceError) as failure:
+                services.get_weather(LOCATION)
+        self.assertEqual((502, "weather_invalid_response"), (failure.exception.status, failure.exception.code))
+        self.assertIn("operation=forecast kind=invalid_json_or_size", log.output[0])
+        self.assertNotIn("private", log.output[0])
+
+    def test_weather_does_not_retry_after_the_timeout_budget_is_used(self):
+        with patch("backend.services.build_opener") as create, \
+                patch("backend.services.monotonic", side_effect=[0, 0, 6, 6]), \
+                self.assertLogs("backend.services") as log:
+            create.return_value.open.side_effect = TimeoutError()
+            with self.assertRaises(services.ServiceError) as failure:
+                services.request_json("weather", "https://example.invalid/v1/forecast", operation="forecast")
+        self.assertEqual(failure.exception.code, "weather_unavailable")
+        self.assertEqual(create.return_value.open.call_count, 1)
+        self.assertEqual(create.return_value.open.call_args.kwargs["timeout"], 6)
+        self.assertIn("kind=TimeoutError", log.output[0])
+        self.assertIn("elapsed_ms=6000", log.output[0])
+
+    def test_incomplete_forecast_body_is_classified_without_logging_its_content(self):
+        with patch("backend.services.build_opener") as create, self.assertLogs("backend.services") as log:
+            stream = create.return_value.open.return_value.__enter__.return_value
+            stream.read.side_effect = IncompleteRead(b"private partial body", 20)
+            with self.assertRaises(services.ServiceError) as failure:
+                services.get_weather(LOCATION)
+        self.assertEqual((502, "weather_invalid_response"), (failure.exception.status, failure.exception.code))
+        self.assertIn("kind=incomplete_read", log.output[0])
+        self.assertNotIn("private", log.output[0])
+
     def test_validates_required_data_and_duplicates(self):
         for purpose, wardrobe in (("", ITEMS), ("Робота", []), ("Робота", ITEMS * 2)):
             with self.subTest(purpose=purpose, count=len(wardrobe)), self.assertRaises(ValidationError):
@@ -38,7 +144,8 @@ class ProviderTests(unittest.TestCase):
         raw = {"current": {"time": WEATHER.local_time, "temperature_2m": 2, "weather_code": 3}}
         with patch("backend.services.request_json", return_value=raw) as request:
             self.assertEqual(services.get_weather(LOCATION), WEATHER)
-        self.assertIn("latitude=49.84&longitude=24.03", request.call_args.args[1])
+        self.assertEqual(request.call_args.kwargs["params"]["latitude"], 49.84)
+        self.assertEqual(request.call_args.kwargs["params"]["longitude"], 24.03)
 
     def test_weather_rejects_missing_or_out_of_range_data(self):
         for raw in ({}, {"current": {"time": WEATHER.local_time, "temperature_2m": 100, "weather_code": 3}}):

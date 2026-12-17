@@ -19,11 +19,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import java.util.Date
 
@@ -35,7 +37,7 @@ internal fun HistoryScreen(model: WardrobeViewModel, onBack: () -> Unit) {
     var action by rememberSaveable { mutableStateOf<HistoryAction?>(null) }
     val state = model.history
     val selected = (state as? LoadState.Success)?.value?.find { it.requestId == selectedId }
-    LaunchedEffect(Unit) { model.refreshHistory() }
+    LaunchedEffect(model) { model.loadHistoryIfNeeded() }
     BackHandler(selectedId != null) { selectedId = null }
 
     Column {
@@ -149,7 +151,10 @@ private fun HistoryDetails(record: RecommendationHistory, canDelete: Boolean, de
 @Composable
 private fun historyDate(timestamp: Long): String {
     val context = LocalContext.current
-    val date = Date(timestamp)
-    return android.text.format.DateFormat.getMediumDateFormat(context).format(date) +
-        " · " + android.text.format.DateFormat.getTimeFormat(context).format(date)
+    val configuration = LocalConfiguration.current
+    return remember(timestamp, context, configuration) {
+        val date = Date(timestamp)
+        android.text.format.DateFormat.getMediumDateFormat(context).format(date) +
+            " · " + android.text.format.DateFormat.getTimeFormat(context).format(date)
+    }
 }

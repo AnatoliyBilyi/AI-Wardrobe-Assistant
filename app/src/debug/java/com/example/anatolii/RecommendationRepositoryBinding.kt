@@ -5,6 +5,6 @@ internal fun bindRecommendationRepository(
     real: () -> RecommendationRepository
 ): RecommendationBinding = when (mode) {
     "real" -> RecommendationBinding(real())
-    "fake" -> RecommendationBinding(FakeRecommendationRepository(), saveHistory = false)
+    "fake" -> RecommendationBinding(FakeRecommendationRepository(), saveHistory = false, usesBackend = false)
     else -> error("Unknown Debug recommendation mode")
 }

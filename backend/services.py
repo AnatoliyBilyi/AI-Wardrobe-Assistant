@@ -2,8 +2,11 @@ import json
 import logging
 import re
 from datetime import date, datetime
-from urllib.error import URLError
-from urllib.parse import urlencode, urlsplit
+from http.client import HTTPException, IncompleteRead
+from socket import EAI_AGAIN, gaierror
+from time import monotonic, sleep
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qsl, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import requests
@@ -22,6 +25,7 @@ from .schemas import Location, Outfit, RecommendationRequest, WardrobeItem, Weat
 
 logger = logging.getLogger(__name__)
 MAX_RESPONSE_BYTES = 1_048_576
+WEATHER_TIMEOUT = 6
 
 
 class ServiceError(Exception):
@@ -54,15 +58,68 @@ def decode_response(service: str, body: bytes | bytearray) -> dict:
     return result
 
 
-def request_json(service: str, url: str) -> dict:
-    require_https(service, url)
-    request = Request(url, headers={"Accept": "application/json"})
+def request_json(
+    service: str, url: str, *, params: dict | None = None, operation: str = "upstream"
+) -> dict:
     try:
-        with build_opener(NoRedirect()).open(request, timeout=6) as response:
-            body = response.read(MAX_RESPONSE_BYTES + 1)
-    except (URLError, TimeoutError, OSError):
+        require_https(service, url)
+        endpoint = urlsplit(url)
+        port = endpoint.port
+        if endpoint.fragment or port == 0 or any(char.isspace() for char in endpoint.netloc):
+            raise ValueError("Invalid weather endpoint")
+    except (ServiceError, ValueError):
+        logger.warning("weather_configuration_error operation=%s kind=invalid_endpoint", operation)
         raise ServiceError(503, f"{service}_unavailable") from None
-    return decode_response(service, body)
+    if params is not None:
+        query = [(key, value) for key, value in parse_qsl(endpoint.query, keep_blank_values=True) if key not in params]
+        query.extend(params.items())
+        url = endpoint._replace(query=urlencode(query)).geturl()
+    request = Request(url, headers={"Accept": "application/json"})
+    opener = build_opener(NoRedirect())
+    started = monotonic()
+    deadline = started + WEATHER_TIMEOUT
+    for attempt in (1, 2):
+        stage = "connect_or_headers"
+        try:
+            with opener.open(request, timeout=max(0.1, deadline - monotonic())) as response:
+                stage = "read"
+                body = response.read(MAX_RESPONSE_BYTES + 1)
+        except HTTPError as error:
+            status = error.code
+            retry_after = error.headers and error.headers.get("Retry-After")
+            error.close()
+            logger.warning(
+                "weather_http_error operation=%s status=%d attempt=%d elapsed_ms=%d",
+                operation, status, attempt, (monotonic() - started) * 1000,
+            )
+            retryable = status in (502, 503, 504) and not retry_after
+        except IncompleteRead:
+            logger.warning("weather_payload_error operation=%s kind=incomplete_read", operation)
+            raise ServiceError(502, f"{service}_invalid_response") from None
+        except (OSError, HTTPException) as error:
+            reason = error.reason if isinstance(error, URLError) else error
+            errno = getattr(reason, "errno", None)
+            verify_code = getattr(reason, "verify_code", None)
+            logger.warning(
+                "weather_transport_error operation=%s stage=%s kind=%s errno=%s tls_verify_code=%s attempt=%d elapsed_ms=%d",
+                operation, stage, type(reason).__name__,
+                errno if isinstance(errno, int) else "-", verify_code if isinstance(verify_code, int) else "-",
+                attempt, (monotonic() - started) * 1000,
+            )
+            retryable = (
+                isinstance(reason, (TimeoutError, ConnectionError))
+                or isinstance(reason, gaierror) and reason.errno == EAI_AGAIN
+            )
+        else:
+            try:
+                return decode_response(service, body)
+            except ServiceError:
+                logger.warning("weather_payload_error operation=%s kind=invalid_json_or_size", operation)
+                raise
+        if attempt != 1 or not retryable or deadline - monotonic() < 0.5:
+            break
+        sleep(0.25)
+    raise ServiceError(503, f"{service}_unavailable")
 
 
 def request_groq(url: str, *, payload: dict, key: str) -> dict:
@@ -94,9 +151,9 @@ def request_groq(url: str, *, payload: dict, key: str) -> dict:
 
 
 def find_locations(query: str) -> list[Location]:
-    base_url = get_setting("OPEN_METEO_GEOCODING_URL", DEFAULT_GEOCODING_URL)
-    params = urlencode({"name": query, "count": 6, "language": "uk", "format": "json"})
-    result = request_json("weather", f"{base_url}?{params}")
+    base_url = get_setting("OPEN_METEO_GEOCODING_URL") or DEFAULT_GEOCODING_URL
+    params = {"name": query, "count": 6, "language": "uk", "format": "json"}
+    result = request_json("weather", base_url, params=params, operation="geocoding")
     try:
         return [
             Location(
@@ -109,20 +166,21 @@ def find_locations(query: str) -> list[Location]:
             for entry in result.get("results", [])
         ]
     except (KeyError, TypeError, AttributeError, ValidationError):
+        logger.warning("weather_payload_error operation=geocoding kind=invalid_schema")
         raise ServiceError(502, "weather_invalid_response") from None
 
 
 def get_weather(location: Location) -> Weather:
-    base_url = get_setting("OPEN_METEO_FORECAST_URL", DEFAULT_FORECAST_URL)
-    params = urlencode({
+    base_url = get_setting("OPEN_METEO_FORECAST_URL") or DEFAULT_FORECAST_URL
+    params = {
         "latitude": location.latitude,
         "longitude": location.longitude,
         "current": "temperature_2m,weather_code",
         "temperature_unit": "celsius",
         "timezone": "auto",
         "forecast_days": 1,
-    })
-    result = request_json("weather", f"{base_url}?{params}")
+    }
+    result = request_json("weather", base_url, params=params, operation="forecast")
     try:
         current = result["current"]
         weather = Weather(
@@ -134,6 +192,7 @@ def get_weather(location: Location) -> Weather:
         datetime.fromisoformat(weather.local_time)
         return weather
     except (KeyError, TypeError, ValueError):
+        logger.warning("weather_payload_error operation=forecast kind=invalid_schema")
         raise ServiceError(502, "weather_invalid_response") from None
 
 

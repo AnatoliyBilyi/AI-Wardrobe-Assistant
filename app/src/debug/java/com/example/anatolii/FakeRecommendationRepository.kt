@@ -4,6 +4,8 @@ internal class FakeRecommendationRepository : RecommendationRepository {
     private val lviv = Location("Львів", 49.84, 24.03, "Львівська область", "Україна")
     private val errorCity = lviv.copy(name = "Тестова помилка")
 
+    override suspend fun checkBackend() = Unit
+
     override suspend fun search(query: String): List<Location> = listOf(lviv, errorCity).filter {
         it.name.contains(query.trim(), ignoreCase = true) ||
             (it == lviv && "Lviv".contains(query.trim(), ignoreCase = true))

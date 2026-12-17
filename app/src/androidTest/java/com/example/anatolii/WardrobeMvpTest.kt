@@ -22,6 +22,26 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class WardrobeMvpTest {
+    @Test fun catalogTypesAreSentInExistingUseFieldAndIdsResolveToUkrainianNames() {
+        val groups = listOf(CatalogGroup.TOPS, CatalogGroup.BOTTOMS, CatalogGroup.SHOES, CatalogGroup.HEADWEAR)
+        val items = groups.mapIndexed { index, group ->
+            requireNotNull(WardrobeCatalog.groups.getValue(group).first().toItem("catalog_$index"))
+        }
+        val city = Location("Львів", 49.84, 24.03, null, null)
+        val payload = RecommendationMapper.encodeRequest(RecommendationRequest(city, "Прогулянка", items, null))
+        val wardrobe = payload.getJSONArray("wardrobe")
+        items.forEachIndexed { index, item ->
+            val wire = wardrobe.getJSONObject(index)
+            assertFalse(wire.has("name"))
+            assertEquals(item.category.code, wire.getString("category"))
+            assertEquals(item.use, wire.getString("use"))
+        }
+        val response = """{"status":"success","item_ids":["catalog_0","catalog_1","catalog_2","catalog_3"],
+            "reason_codes":["weather"],"weather":{"source":"Open-Meteo","place":"Львів",
+            "local_time":"2026-12-17T12:00","temperature_c":12.0,"weather_code":3}}"""
+        assertEquals(items, RecommendationMapper.parseRecommendation(response, items).items)
+    }
+
     @Test fun wardrobeCrudSurvivesReopeningDatabase() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val folder = java.nio.file.Files.createTempDirectory(context.cacheDir.toPath(), "wardrobe-test").toFile()
@@ -127,7 +147,8 @@ class WardrobeMvpTest {
         val location = Location("Lviv", 49.84, 24.03, null, null)
         val cases = listOf(
             Triple(503, """{"code":"ai_unavailable"}""", RecommendationError.AI_UNAVAILABLE),
-            Triple(502, "<html>", RecommendationError.BACKEND_ERROR),
+            Triple(503, """{"code":"weather_unavailable"}""", RecommendationError.WEATHER_UNAVAILABLE),
+            Triple(502, "<html>", RecommendationError.BACKEND_UNAVAILABLE),
             Triple(200, "{", RecommendationError.INVALID_RESPONSE)
         )
         for ((code, body, expected) in cases) {
@@ -140,9 +161,43 @@ class WardrobeMvpTest {
         }
     }
 
-    private fun repository(client: OkHttpClient): RecommendationRepository {
+    @Test fun checksHealthAndRejectsAProxyPage() = runBlocking {
+        val responses = ArrayDeque(listOf("""{"status":"ok"}""", "<html>Starting</html>"))
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            assertEquals("/health", chain.request().url.encodedPath)
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("Synthetic").body(responses.removeFirst().toResponseBody()).build()
+        }.build()
+        val repository = repository(client)
+        repository.checkBackend()
+        val failure = runCatching { repository.checkBackend() }.exceptionOrNull() as RecommendationFailure
+        assertEquals(RecommendationError.BACKEND_UNAVAILABLE, failure.error)
+    }
+
+    @Test fun deviceOfflineDoesNotBecomeAnUpstreamError() = runBlocking {
+        var offline = true
+        var calls = 0
+        val client = OkHttpClient.Builder().addInterceptor {
+            calls++
+            throw java.net.UnknownHostException("Synthetic connection failure")
+        }.build()
+        val repository = repository(client) { offline }
+
+        val offlineFailure = runCatching { repository.search("Lviv") }.exceptionOrNull() as RecommendationFailure
+        assertEquals(RecommendationError.DEVICE_OFFLINE, offlineFailure.error)
+        assertEquals(0, calls)
+
+        offline = false
+        val connectionFailure = runCatching { repository.search("Lviv") }.exceptionOrNull() as RecommendationFailure
+        assertEquals(RecommendationError.NETWORK_UNAVAILABLE, connectionFailure.error)
+        assertEquals(2, calls)
+    }
+
+    private fun repository(
+        client: OkHttpClient, isDeviceOffline: () -> Boolean = { false }
+    ): RecommendationRepository {
         val routes = Retrofit.Builder().baseUrl("https://example.invalid/").client(client).build()
             .create(WardrobeRoutes::class.java)
-        return RemoteRecommendationRepository(WardrobeApi(routes))
+        return RemoteRecommendationRepository(WardrobeApi(routes, isDeviceOffline))
     }
 }

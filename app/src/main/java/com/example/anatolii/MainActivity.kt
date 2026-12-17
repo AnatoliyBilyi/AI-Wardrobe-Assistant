@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +33,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,7 +48,6 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -68,67 +73,101 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val model = ViewModelProvider(this, RecommendationComposition.factory(application))[WardrobeViewModel::class.java]
-        setContent { WardrobeScreen(model) }
+        val preferences = getPreferences(MODE_PRIVATE)
+        val savedTheme = WardrobeTheme.entries.firstOrNull { it.name == preferences.getString("theme", null) }
+            ?: WardrobeTheme.SYSTEM
+        setContent {
+            var theme by remember { mutableStateOf(savedTheme) }
+            WardrobeScreen(model, theme) {
+                theme = it
+                preferences.edit().putString("theme", it.name).apply()
+            }
+        }
     }
 }
 
+private val darkColors = darkColorScheme(
+    primary = Color(0xFFE3BDEB), onPrimary = Color(0xFF402346),
+    surface = Color(0xFF19151B), surfaceContainer = Color(0xFF2B242E)
+)
+private val lightColors = lightColorScheme(
+    primary = Color(0xFF68416F), onPrimary = Color.White, primaryContainer = Color(0xFFF2DEF6),
+    onPrimaryContainer = Color(0xFF321635), surface = Color(0xFFFFF9FC), surfaceContainer = Color(0xFFF5EDF4)
+)
+private val mainTabs = listOf("Гардероб", "Підбір одягу")
+
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun WardrobeScreen(model: WardrobeViewModel) {
-    val colors = if (isSystemInDarkTheme()) {
-        darkColorScheme(
-            primary = Color(0xFFE3BDEB), onPrimary = Color(0xFF402346),
-            surface = Color(0xFF19151B), surfaceContainer = Color(0xFF2B242E)
-        )
-    } else {
-        lightColorScheme(
-            primary = Color(0xFF68416F), onPrimary = Color.White, primaryContainer = Color(0xFFF2DEF6),
-            onPrimaryContainer = Color(0xFF321635), surface = Color(0xFFFFF9FC), surfaceContainer = Color(0xFFF5EDF4)
-        )
+private fun WardrobeScreen(
+    model: WardrobeViewModel, theme: WardrobeTheme, onThemeChanged: (WardrobeTheme) -> Unit
+) {
+    val dark = when (theme) {
+        WardrobeTheme.SYSTEM -> isSystemInDarkTheme()
+        WardrobeTheme.LIGHT -> false
+        WardrobeTheme.DARK -> true
     }
+    val colors = if (dark) darkColors else lightColors
+    var screen by rememberSaveable { mutableStateOf(WardrobeScreenRoute.MAIN) }
+    val pages = rememberPagerState { mainTabs.size }
+    val pageStates = rememberSaveableStateHolder()
+    val scope = rememberCoroutineScope()
+    fun navigateBack() {
+        screen = if (screen == WardrobeScreenRoute.SETTINGS) WardrobeScreenRoute.MAIN
+            else WardrobeScreenRoute.SETTINGS
+    }
+    BackHandler(screen != WardrobeScreenRoute.MAIN) { navigateBack() }
+
     MaterialTheme(colorScheme = colors) {
         Surface(modifier = Modifier.fillMaxSize(), color = colors.surface) {
-            var historyOpen by rememberSaveable { mutableStateOf(false) }
-            val pages = rememberPagerState { 2 }
-            val pageStates = rememberSaveableStateHolder()
-            val scope = rememberCoroutineScope()
-            BackHandler(historyOpen) { historyOpen = false }
             Column(
                 modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
-                    if (historyOpen) {
-                        HistoryScreen(model, onBack = { historyOpen = false })
-                    } else {
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                "AI Wardrobe Assistant", Modifier.weight(1f).semantics { heading() },
-                                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold
-                            )
-                            TextButton(onClick = { historyOpen = true }) { Text("Історія") }
-                        }
-                        PrimaryTabRow(selectedTabIndex = pages.currentPage) {
-                            listOf("Гардероб", "Підбір одягу").forEachIndexed { index, label ->
-                                Tab(
-                                    selected = pages.currentPage == index,
-                                    onClick = { scope.launch { pages.animateScrollToPage(index) } },
-                                    text = { Text(label) }
+                    when (screen) {
+                        WardrobeScreenRoute.HISTORY -> HistoryScreen(model, onBack = ::navigateBack)
+                        WardrobeScreenRoute.SETTINGS, WardrobeScreenRoute.ABOUT, WardrobeScreenRoute.DIAGNOSTICS ->
+                            SettingsScreen(screen, model, theme, onThemeChanged, { screen = it }, ::navigateBack)
+                        WardrobeScreenRoute.MAIN -> {
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    "AI Wardrobe Assistant", Modifier.weight(1f).semantics { heading() },
+                                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold
                                 )
+                                IconButton(onClick = { screen = WardrobeScreenRoute.SETTINGS }) {
+                                    Icon(painterResource(R.drawable.ic_settings), contentDescription = "Налаштування")
+                                }
                             }
-                        }
-                        HorizontalPager(state = pages, modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.Top) { page ->
-                            pageStates.SaveableStateProvider(page) {
-                                Column(
-                                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    if (page == 0) WardrobeContent(model) else RecommendationContent(model)
+                            PrimaryTabRow(selectedTabIndex = pages.currentPage) {
+                                mainTabs.forEachIndexed { index, label ->
+                                    Tab(
+                                        selected = pages.currentPage == index,
+                                        onClick = {
+                                            if (pages.currentPage != index || pages.isScrollInProgress) {
+                                                scope.launch { pages.animateScrollToPage(index) }
+                                            }
+                                        },
+                                        text = { Text(label) }
+                                    )
+                                }
+                            }
+                            HorizontalPager(
+                                state = pages, modifier = Modifier.weight(1f), beyondViewportPageCount = 1,
+                                verticalAlignment = Alignment.Top
+                            ) { page ->
+                                pageStates.SaveableStateProvider(page) {
+                                    if (page == 0) {
+                                        WardrobeContent(model)
+                                    } else {
+                                        Column(
+                                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                                        ) { RecommendationContent(model) }
+                                    }
                                 }
                             }
                         }
@@ -142,49 +181,69 @@ private fun WardrobeScreen(model: WardrobeViewModel) {
 @Composable
 private fun WardrobeContent(model: WardrobeViewModel) {
     var editorOpen by remember { mutableStateOf(false) }
+    var catalogOpen by remember { mutableStateOf(false) }
+    var template by remember { mutableStateOf<ItemDraft?>(null) }
     var editing by remember { mutableStateOf<WardrobeItem?>(null) }
     var deleting by remember { mutableStateOf<WardrobeItem?>(null) }
-
-    Heading("Мій гардероб")
-    when (val items = model.wardrobe) {
-        LoadState.Loading -> Loading("Завантажуємо гардероб…")
-        LoadState.Idle -> Unit
-        is LoadState.Error -> ErrorPanel(items.message, model::refreshWardrobe)
-        is LoadState.Success -> {
-            Button(onClick = {
-                model.clearStorageError()
-                editing = null
-                editorOpen = true
-            }, enabled = !model.saving) { Text("Додати річ") }
-            if (items.value.isEmpty()) {
-                Panel { Text("Додайте одяг і взуття, з яких можна скласти комплект.") }
-            }
-            items.value.forEach { item ->
-                key(item.id) {
-                    Panel {
-                        Text(item.name, style = MaterialTheme.typography.titleMedium)
-                        Text(listOfNotNull(item.category.label, item.color, item.warmth.label, item.use).joinToString(" · "))
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(onClick = {
-                                model.clearStorageError()
-                                editing = item
-                                editorOpen = true
-                            }, enabled = !model.saving) { Text("Редагувати") }
-                            TextButton(onClick = {
-                                model.clearStorageError()
-                                deleting = item
-                            }, enabled = !model.saving) { Text("Видалити") }
-                        }
+    val state = model.wardrobe
+    val saving = model.saving
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item(key = "wardrobe_heading") { Heading("Мій гардероб") }
+        when (state) {
+            LoadState.Loading -> item { Loading("Завантажуємо гардероб…") }
+            LoadState.Idle -> Unit
+            is LoadState.Error -> item { ErrorPanel(state.message, model::refreshWardrobe) }
+            is LoadState.Success -> {
+                item(key = "wardrobe_add") {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Button(onClick = {
+                            model.clearStorageError()
+                            editing = null
+                            template = null
+                            editorOpen = true
+                        }, enabled = !saving) { Text("Додати річ") }
+                        OutlinedButton(onClick = { catalogOpen = true }, enabled = !saving) { Text("З каталогу") }
                     }
+                }
+                if (state.value.isEmpty()) {
+                    item { Panel { Text("Додайте одяг і взуття, з яких можна скласти комплект.") } }
+                }
+                items(state.value, key = { "wardrobe_item_" + it.id }, contentType = { "garment" }) { item ->
+                    WardrobeItemCard(
+                        item, saving,
+                        onEdit = {
+                            model.clearStorageError()
+                            editing = item
+                            template = null
+                            editorOpen = true
+                        },
+                        onDelete = {
+                            model.clearStorageError()
+                            deleting = item
+                        }
+                    )
                 }
             }
         }
     }
+    if (catalogOpen && state is LoadState.Success) {
+        WardrobeCatalogDialog(state.value, onDismiss = { catalogOpen = false }) {
+            model.clearStorageError()
+            template = it
+            editing = null
+            catalogOpen = false
+            editorOpen = true
+        }
+    }
     if (editorOpen) {
         ItemEditor(
-            item = editing, error = model.storageError, busy = model.saving,
+            item = editing, template = template, error = model.storageError, busy = model.saving,
             onDismiss = { editorOpen = false },
-            onSave = { draft -> model.saveItem(draft, editing) { editorOpen = false } }
+            onSave = { draft -> model.saveItem(draft, editing, fromCatalog = template != null) { editorOpen = false } }
         )
     }
     deleting?.let { item ->
@@ -203,16 +262,33 @@ private fun WardrobeContent(model: WardrobeViewModel) {
 }
 
 @Composable
+private fun WardrobeItemCard(item: WardrobeItem, saving: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
+    Panel {
+        Text(item.name, style = MaterialTheme.typography.titleMedium)
+        val summary = remember(item) {
+            listOfNotNull(item.category.label, item.color, item.warmth.label, item.use).joinToString(" · ")
+        }
+        Text(summary)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = onEdit, enabled = !saving) { Text("Редагувати") }
+            TextButton(onClick = onDelete, enabled = !saving) { Text("Видалити") }
+        }
+    }
+}
+
+@Composable
 private fun ItemEditor(
     item: WardrobeItem?,
+    template: ItemDraft?,
     error: String?,
     busy: Boolean,
     onDismiss: () -> Unit,
     onSave: (ItemDraft) -> Unit
 ) {
-    var draft by remember(item) {
+    var draft by remember(item, template) {
         mutableStateOf(
-            if (item == null) ItemDraft() else ItemDraft(item.name, item.category, item.color, item.warmth, item.use.orEmpty())
+            if (item == null) template ?: ItemDraft()
+            else ItemDraft(item.name, item.category, item.color, item.warmth, item.use.orEmpty())
         )
     }
     AlertDialog(
@@ -287,7 +363,9 @@ private fun RecommendationContent(model: WardrobeViewModel) {
     }
     when (val result = model.recommendation) {
         LoadState.Idle -> Unit
-        LoadState.Loading -> Loading("Підбираємо речі під погоду й мету…")
+        LoadState.Loading -> Loading(
+            if (model.connecting) "Підключення до сервера…" else "Підбираємо речі під погоду й мету…"
+        )
         is LoadState.Error -> ErrorPanel(result.message, model::retryRecommendation)
         is LoadState.Success -> Panel(
             containerColor = if (result.value.items.isEmpty()) MaterialTheme.colorScheme.surfaceContainer
