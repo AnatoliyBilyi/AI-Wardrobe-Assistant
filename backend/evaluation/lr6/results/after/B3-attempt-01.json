@@ -1,0 +1,52 @@
+{
+  "outcome": "response",
+  "handler_status": 200,
+  "response": {
+    "status": "success",
+    "item_ids": [
+      "b3-tee",
+      "b3-shorts",
+      "b3-sandals"
+    ],
+    "reason_codes": [
+      "weather",
+      "purpose"
+    ],
+    "weather": {
+      "place": "Одеса",
+      "source": "WeatherAPI.com",
+      "local_time": "2026-12-18T12:00",
+      "temperature_c": 18.0,
+      "weather_code": 3,
+      "stale": false,
+      "feels_like_c": 17.0,
+      "wind_kph": 9.0,
+      "precip_mm": 0.0
+    },
+    "comfort": {
+      "issues": [],
+      "adjusted": false
+    },
+    "forecast": {
+      "mode": "forecast",
+      "signals": [
+        "warming"
+      ]
+    }
+  },
+  "elapsed_ms": 816.023,
+  "groq": {
+    "parameters": {
+      "model": "qwen/qwen3.8-27b",
+      "temperature": 0.1,
+      "max_completion_tokens": 500,
+      "response_format": {
+        "type": "json_object"
+      },
+      "reasoning_effort": "none"
+    },
+    "message_sha256": "91d84ae924c43c763bb23f938a1efd345966c1795fed4d311681cb2a1e900348",
+    "content": "{\n  \"status\": \"success\",\n  \"item_ids\": [\n    \"b3-tee\",\n    \"b3-shorts\",\n    \"b3-sandals\"\n  ],\n  \"reason_codes\": [\n    \"weather\",\n    \"purpose\"\n  ]\n}",
+    "finish_reason": "stop"
+  }
+}

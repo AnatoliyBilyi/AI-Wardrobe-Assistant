@@ -90,9 +90,18 @@ class Comfort(StrictModel):
     adjusted: bool
 
 
+ForecastSignal = Literal["cooling", "warming", "rain", "snow", "wind", "removable_layer"]
+
+
+class ForecastSummary(StrictModel):
+    mode: Literal["forecast", "current_only"]
+    signals: list[ForecastSignal] = Field(default_factory=list)
+
+
 class Recommendation(Outfit):
     weather: Weather
     comfort: Comfort | None = None
+    forecast: ForecastSummary | None = None
 
 
 class ApiError(StrictModel):

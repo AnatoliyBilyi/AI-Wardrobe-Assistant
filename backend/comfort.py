@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
-from .schemas import Comfort, ComfortIssue, Outfit, Recommendation, RecommendationRequest, WardrobeItem, Weather
+from .forecast import ForecastHour, changes
+from .schemas import Comfort, ComfortIssue, ForecastSummary, Outfit, Recommendation, RecommendationRequest, WardrobeItem, Weather
 
 
 WARMTH = {"light": 1, "medium": 2, "warm": 3}
@@ -16,6 +17,8 @@ class Conditions:
     temperature: float
     wet: bool
     windy: bool
+    forecast_layer: bool = False
+    removable_layer: bool = False
 
     @classmethod
     def from_weather(cls, weather: Weather) -> "Conditions":
@@ -29,6 +32,21 @@ class Conditions:
             temperature -= 3
         return cls(temperature, wet, windy)
 
+    def with_forecast(self, hours: tuple[ForecastHour, ...]) -> "Conditions":
+        coldest = min(self.temperature, *(min(h.temp_c, h.feelslike_c) for h in hours))
+        hottest = max(self.temperature, *(max(h.temp_c, h.feelslike_c) for h in hours))
+        wet = self.wet or any(
+            h.precip_mm >= 0.1 or h.weather_code in RAIN_CODES or max(h.chance_of_rain, h.chance_of_snow) >= 50
+            for h in hours
+        )
+        windy = self.windy or any(h.wind_kph >= 25 for h in hours)
+        hot_outing = hottest >= 27 and coldest >= 13
+        return Conditions(
+            hottest if hot_outing else coldest, wet, windy,
+            forecast_layer=coldest <= 12,
+            removable_layer=hot_outing and self.temperature < 27,
+        )
+
     @property
     def hot(self) -> bool:
         return self.temperature >= 27
@@ -39,7 +57,7 @@ class Conditions:
 
     @property
     def needs_outerwear(self) -> bool:
-        return self.temperature <= 10 or ((self.windy or self.wet) and not self.hot)
+        return self.temperature <= 10 or self.forecast_layer or ((self.windy or self.wet) and not self.hot)
 
     def minimum(self, slot: str) -> int:
         if self.temperature <= -15:
@@ -78,7 +96,7 @@ def assess(items: list[WardrobeItem], conditions: Conditions) -> list[ComfortIss
             issues.append("hot_bottom")
         if insulation(shoes) > 1:
             issues.append("hot_shoes")
-        if insulation(outer) > 1 or (outer and not (conditions.wet or conditions.windy)):
+        if insulation(outer) > 1 or (outer and not (conditions.wet or conditions.windy or conditions.removable_layer)):
             issues.append("hot_outerwear")
         if insulation(accessory) > 1:
             issues.append("hot_accessory")
@@ -147,11 +165,15 @@ def discomfort_score(issues: list[ComfortIssue], items: list[WardrobeItem], cond
     return len(issues), warmth if conditions.hot else -warmth
 
 
-def check_comfort(data: RecommendationRequest, weather: Weather, proposed: Outfit) -> Recommendation:
+def check_comfort(
+    data: RecommendationRequest, weather: Weather, proposed: Outfit, hours: tuple[ForecastHour, ...] = ()
+) -> Recommendation:
     candidates = [item for item in data.wardrobe if item.id != data.excluded_item_id]
     by_id = {item.id: item for item in candidates}
     selected = [by_id[item_id] for item_id in proposed.item_ids]
     conditions = Conditions.from_weather(weather)
+    if hours:
+        conditions = conditions.with_forecast(hours)
     issues = assess(selected, conditions)
     adjusted = False
     if issues:
@@ -159,7 +181,7 @@ def check_comfort(data: RecommendationRequest, weather: Weather, proposed: Outfi
         alternatives = assess(closest, conditions)
         if "incomplete_outfit" not in alternatives and (
             (selected and discomfort_score(alternatives, closest, conditions) < discomfort_score(issues, selected, conditions))
-            or (not selected and alternatives)
+            or (not selected and (alternatives or hours))
         ):
             selected, issues, adjusted = closest, alternatives, True
         elif not selected:
@@ -171,8 +193,12 @@ def check_comfort(data: RecommendationRequest, weather: Weather, proposed: Outfi
         reasons = ["weather"]
     if issues and "weather" in reasons and len(reasons) > 1:
         reasons.remove("weather")
+    signals = changes(weather, hours) if hours else []
+    if conditions.removable_layer and any(item.category == "outerwear" for item in selected):
+        signals.append("removable_layer")
     return Recommendation(
         weather=weather, status="success" if selected else "no_suitable_outfit",
         item_ids=[item.id for item in selected], reason_codes=reasons,
         comfort=Comfort(issues=issues, adjusted=adjusted),
+        forecast=ForecastSummary(mode="forecast" if hours else "current_only", signals=signals),
     )

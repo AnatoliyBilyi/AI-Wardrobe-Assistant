@@ -1,0 +1,56 @@
+{
+  "outcome": "response",
+  "handler_status": 200,
+  "response": {
+    "status": "success",
+    "item_ids": [
+      "b4-top",
+      "b4-pants",
+      "b4-boots",
+      "b4-shell"
+    ],
+    "reason_codes": [
+      "weather",
+      "purpose",
+      "layering"
+    ],
+    "weather": {
+      "place": "Івано-Франківськ",
+      "source": "WeatherAPI.com",
+      "local_time": "2026-12-18T12:00",
+      "temperature_c": 16.0,
+      "weather_code": 3,
+      "stale": false,
+      "feels_like_c": 15.0,
+      "wind_kph": 10.0,
+      "precip_mm": 0.0
+    },
+    "comfort": {
+      "issues": [],
+      "adjusted": false
+    },
+    "forecast": {
+      "mode": "forecast",
+      "signals": [
+        "cooling",
+        "rain",
+        "wind"
+      ]
+    }
+  },
+  "elapsed_ms": 2105.012,
+  "groq": {
+    "parameters": {
+      "model": "qwen/qwen3.8-27b",
+      "temperature": 0.1,
+      "max_completion_tokens": 500,
+      "response_format": {
+        "type": "json_object"
+      },
+      "reasoning_effort": "none"
+    },
+    "message_sha256": "da7b9c7ecb5c89fa6cf5e8a18a94f3a99fa15c3acc9a23c2bb046f8009cf5d56",
+    "content": "{\n  \"status\": \"success\",\n  \"item_ids\": [\n    \"b4-top\",\n    \"b4-pants\",\n    \"b4-boots\",\n    \"b4-shell\"\n  ],\n  \"reason_codes\": [\n    \"weather\",\n    \"purpose\",\n    \"layering\"\n  ]\n}",
+    "finish_reason": "stop"
+  }
+}

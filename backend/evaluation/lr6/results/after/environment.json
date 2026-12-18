@@ -1,0 +1,24 @@
+{
+  "sha": "b53fbd56da950b2d290ad559244dae78155b0fb8",
+  "python": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+  "variant": "updated_worktree",
+  "backend_source_sha256": {
+    "comfort.py": "e492715b5325c3c74bbefca5d34cac257ca3ec9624da86069b7d9eb1434d6fe7",
+    "config.py": "a311dc4e9b110c1ae69d0168973cfb007a234d6289eed82cbf8649051ce32abd",
+    "forecast.py": "eb818c4a43b25b3d43b2e57f87c48ac54ffc7b8d672e5b96df2881a743019440",
+    "main.py": "4f7c726ca124765c2cff5488ce429ab9c75c0049833efb257a90092b020fd14c",
+    "schemas.py": "47ea2b8a717812f0fe00c96cbf8d2b1539e72195d4d3082a2aa6190d6ed18bf2",
+    "services.py": "5afe4fd27c47c39b9d707a2c072b7b5b8fccf6a62a5aa64d18ff76532a622524"
+  },
+  "fixture_sha256": "3bfd8f8b22d52ab458c5b9c25e175ad3b25efe1809fa39734c13a56d6361b6c2",
+  "dataset_decision": "User authorized new synthetic LR6 cases; no teacher approval.",
+  "transport": "local FastAPI handler, no HTTP transport; fixed weather, real Groq",
+  "deadline_s": 45,
+  "versions": {
+    "fastapi": "0.141.1",
+    "pydantic": "2.13.5",
+    "requests": "2.34.2",
+    "uvicorn": "0.54.0"
+  },
+  "sha_role": "parent_commit_of_the_evaluated_worktree; compare backend_source_sha256"
+}

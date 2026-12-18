@@ -56,11 +56,14 @@ internal fun weatherCondition(code: Int): String? = when (code) {
 
 data class OutfitComfort(val issues: List<String>, val adjusted: Boolean)
 
+data class ForecastInfo(val mode: String, val signals: List<String>)
+
 data class Recommendation(
     val weather: Weather,
     val items: List<WardrobeItem>,
     val reasons: List<String>,
-    val comfort: OutfitComfort? = null
+    val comfort: OutfitComfort? = null,
+    val forecast: ForecastInfo? = null
 )
 
 data class RecommendationRequest(

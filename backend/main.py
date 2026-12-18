@@ -59,5 +59,6 @@ def recommendations(data: RecommendationRequest) -> Recommendation:
     if sum(character.isalpha() for character in data.purpose) < 2:
         raise services.ServiceError(422, "invalid_purpose")
     current = services.get_weather(data.location)
-    outfit = services.get_outfit(data, current)
-    return check_comfort(data, current, outfit)
+    hours = services.get_forecast(data.location)
+    outfit = services.get_outfit(data, current, hours) if hours else services.get_outfit(data, current)
+    return check_comfort(data, current, outfit, hours)

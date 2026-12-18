@@ -1,0 +1,58 @@
+{
+  "status": "planned",
+  "baseline": "baseline/cases.json",
+  "cases": [
+    {
+      "id": "P1",
+      "title": "Значне похолодання",
+      "base_case": "B2",
+      "forecast_mode": "use_fixture",
+      "expected": "Теплі шари, взуття й шапка або конкретний опис нестачі. Пояснено похолодання."
+    },
+    {
+      "id": "P2",
+      "title": "Потепління",
+      "base_case": "B3",
+      "forecast_mode": "use_fixture",
+      "expected": "Легкий комплект або явно знімний легкий верх. Пояснено потепління."
+    },
+    {
+      "id": "P3",
+      "title": "Опади і сильний вітер",
+      "base_case": "B4",
+      "forecast_mode": "use_fixture",
+      "expected": "Водостійкі куртка та взуття, захист від вітру. Прогнозні ймовірності дощу і снігу передаються окремо.",
+      "variant": {
+        "id": "P3-snow",
+        "change": {
+          "temp_c": 1, "feelslike_c": -5, "weather_code": 73,
+          "chance_of_rain": 0,
+          "chance_of_snow": 90,
+          "precip_mm": 0.5
+        },
+        "apply_to": "both forecast hours", "current_override": {"temperature_c": 3, "feels_like_c": 0, "weather_code": 3},
+        "expected": "Сніг позначено окремо від дощу; враховано вітер і опади."
+      }
+    },
+    {
+      "id": "P4",
+      "title": "Стабільні умови",
+      "base_case": "B1",
+      "forecast_mode": "use_fixture",
+      "expected": "Доречний комплект. Немає твердження про відсутню різку зміну."
+    },
+    {
+      "id": "P5",
+      "title": "Немає погодинних даних",
+      "base_case": "B1",
+      "forecast_mode": "missing_forecast",
+      "expected": "Коректний результат за поточною погодою з явною приміткою про резервний режим.",
+      "variants": [
+        "empty_hours",
+        "invalid_hour_fields",
+        "timeout",
+        "current_also_unavailable"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "outcome": "response",
+  "handler_status": 200,
+  "response": {
+    "status": "success",
+    "item_ids": [
+      "b5-sweater",
+      "b5-pants",
+      "b5-trainers",
+      "b5-jacket"
+    ],
+    "reason_codes": [
+      "weather"
+    ],
+    "weather": {
+      "place": "Дніпро",
+      "source": "WeatherAPI.com",
+      "local_time": "2026-12-18T12:00",
+      "temperature_c": 0.0,
+      "weather_code": 3,
+      "stale": false,
+      "feels_like_c": -4.0,
+      "wind_kph": 12.0,
+      "precip_mm": 0.0
+    },
+    "comfort": {
+      "issues": [
+        "warm_top",
+        "warm_bottom",
+        "warm_shoes",
+        "warm_outerwear",
+        "warm_headwear",
+        "whole_outfit_cold"
+      ],
+      "adjusted": true
+    },
+    "forecast": {
+      "mode": "forecast",
+      "signals": [
+        "cooling"
+      ]
+    }
+  },
+  "elapsed_ms": 427.853,
+  "groq": {
+    "parameters": {
+      "model": "qwen/qwen3.8-27b",
+      "temperature": 0.1,
+      "max_completion_tokens": 500,
+      "response_format": {
+        "type": "json_object"
+      },
+      "reasoning_effort": "none"
+    },
+    "message_sha256": "ca10af172ebd3e796e441f29be7ba154479123af3182b04b50c92cdc52573353",
+    "content": "{\n  \"status\": \"no_suitable_outfit\",\n  \"item_ids\": [],\n  \"reason_codes\": []\n}",
+    "finish_reason": "stop"
+  }
+}

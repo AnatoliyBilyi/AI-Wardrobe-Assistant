@@ -413,6 +413,7 @@ private fun RecommendationContent(model: WardrobeViewModel) {
         )
         is LoadState.Error -> ErrorPanel(result.message, model::retryRecommendation)
         is LoadState.Success -> {
+            result.value.forecast?.let { ForecastNotice(it) }
             result.value.comfort?.let { ComfortNotice(it) }
             Panel(
                 containerColor = if (result.value.items.isEmpty()) MaterialTheme.colorScheme.surfaceContainer
@@ -447,6 +448,24 @@ private fun RecommendationContent(model: WardrobeViewModel) {
         Panel {
             Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+@Composable
+internal fun ForecastNotice(forecast: ForecastInfo) {
+    val labels = mapOf(
+        "cooling" to "Похолодання", "warming" to "Потепління",
+        "rain" to "Ймовірний дощ", "snow" to "Ймовірний сніг",
+        "wind" to "Посилений вітер", "removable_layer" to "Легкий верхній шар можна зняти після потепління"
+    )
+    val outlook = forecast.signals.mapNotNull(labels::get)
+    Panel {
+        if (forecast.mode == "current_only") {
+            Text("Погодинний прогноз недоступний. Підбір за поточною погодою.")
+        } else {
+            Heading("Погода на найближчі 2 години")
+            Text(outlook.takeIf { it.isNotEmpty() }?.joinToString(" · ") ?: "Без істотних змін за прогнозом")
         }
     }
 }

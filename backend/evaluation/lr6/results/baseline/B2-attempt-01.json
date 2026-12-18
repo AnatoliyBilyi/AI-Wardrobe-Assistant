@@ -1,0 +1,49 @@
+{
+  "outcome": "response",
+  "handler_status": 200,
+  "response": {
+    "status": "success",
+    "item_ids": [
+      "b2-sweater",
+      "b2-pants",
+      "b2-boots",
+      "b2-parka",
+      "b2-hat"
+    ],
+    "reason_codes": [
+      "weather",
+      "purpose",
+      "layering"
+    ],
+    "weather": {
+      "place": "Чернігів",
+      "source": "WeatherAPI.com",
+      "local_time": "2026-12-18T12:00",
+      "temperature_c": 11.0,
+      "weather_code": 3,
+      "stale": false,
+      "feels_like_c": 10.0,
+      "wind_kph": 8.0,
+      "precip_mm": 0.0
+    },
+    "comfort": {
+      "issues": [],
+      "adjusted": false
+    }
+  },
+  "elapsed_ms": 540.358,
+  "groq": {
+    "parameters": {
+      "model": "qwen/qwen3.8-27b",
+      "temperature": 0.1,
+      "max_completion_tokens": 500,
+      "response_format": {
+        "type": "json_object"
+      },
+      "reasoning_effort": "none"
+    },
+    "message_sha256": "9585bbc103a9c94e58d57264d35877624496b310800e0b344107d68f756c49b1",
+    "content": "{\n  \"status\": \"success\",\n  \"item_ids\": [\n    \"b2-sweater\",\n    \"b2-pants\",\n    \"b2-boots\",\n    \"b2-parka\",\n    \"b2-hat\"\n  ],\n  \"reason_codes\": [\n    \"weather\",\n    \"purpose\",\n    \"layering\"\n  ]\n}",
+    "finish_reason": "stop"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "outcome": "response",
+  "handler_status": 200,
+  "response": {
+    "status": "success",
+    "item_ids": [
+      "b3-tee",
+      "b3-shorts",
+      "b3-sandals",
+      "b3-windbreaker"
+    ],
+    "reason_codes": [
+      "weather",
+      "purpose",
+      "color",
+      "layering"
+    ],
+    "weather": {
+      "place": "Одеса",
+      "source": "WeatherAPI.com",
+      "local_time": "2026-12-18T12:00",
+      "temperature_c": 18.0,
+      "weather_code": 3,
+      "stale": false,
+      "feels_like_c": 17.0,
+      "wind_kph": 9.0,
+      "precip_mm": 0.0
+    },
+    "comfort": {
+      "issues": [],
+      "adjusted": false
+    }
+  },
+  "elapsed_ms": 439.616,
+  "groq": {
+    "parameters": {
+      "model": "qwen/qwen3.8-27b",
+      "temperature": 0.1,
+      "max_completion_tokens": 500,
+      "response_format": {
+        "type": "json_object"
+      },
+      "reasoning_effort": "none"
+    },
+    "message_sha256": "2fd74c49d69c4c86f70eb60f88fbaa04bb666c67f1efc6657f27dd8ad831de8d",
+    "content": "{\n  \"status\": \"success\",\n  \"item_ids\": [\n    \"b3-tee\",\n    \"b3-shorts\",\n    \"b3-sandals\",\n    \"b3-windbreaker\"\n  ],\n  \"reason_codes\": [\n    \"weather\",\n    \"purpose\",\n    \"color\",\n    \"layering\"\n  ]\n}",
+    "finish_reason": "stop"
+  }
+}

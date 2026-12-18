@@ -64,7 +64,10 @@ internal object RecommendationMapper {
                 base !in setOf(setOf(Category.TOP, Category.BOTTOM), setOf(Category.ONE_PIECE))
             ) throw JSONException("Incomplete outfit")
         }
-        return Recommendation(weather, selected, reasons, parseComfort(response.optJSONObject("comfort")))
+        return Recommendation(
+            weather, selected, reasons, parseComfort(response.optJSONObject("comfort")),
+            parseForecast(response.optJSONObject("forecast"))
+        )
     }
 
     fun parseWeather(response: JSONObject): Weather {
@@ -89,6 +92,12 @@ internal object RecommendationMapper {
 
     fun parseComfort(value: JSONObject?): OutfitComfort? = value?.let {
         OutfitComfort(it.strings("issues"), it.getBoolean("adjusted"))
+    }
+
+    fun parseForecast(value: JSONObject?): ForecastInfo? = value?.let {
+        val mode = it.requiredText("mode")
+        if (mode != "forecast" && mode != "current_only") throw JSONException("Unknown forecast mode")
+        ForecastInfo(mode, it.strings("signals"))
     }
 
     private fun JSONObject.optionalNumber(key: String): Double? = if (isNull(key)) null else number(key).toDouble()

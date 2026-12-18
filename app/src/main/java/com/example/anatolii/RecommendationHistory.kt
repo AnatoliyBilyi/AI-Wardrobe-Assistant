@@ -18,7 +18,8 @@ data class RecommendationSnapshot(
     val items: List<WardrobeItem>,
     val reasonCodes: List<String>,
     val explanations: List<String>,
-    val comfort: OutfitComfort? = null
+    val comfort: OutfitComfort? = null,
+    val forecast: ForecastInfo? = null
 ) {
     internal fun toJson(): JSONObject = JSONObject()
         .put("weather", JSONObject()
@@ -44,13 +45,14 @@ data class RecommendationSnapshot(
         .put("reasonCodes", JSONArray(reasonCodes))
         .put("explanations", JSONArray(explanations))
         .put("comfort", comfort?.let { JSONObject().put("issues", JSONArray(it.issues)).put("adjusted", it.adjusted) })
+        .put("forecast", forecast?.let { JSONObject().put("mode", it.mode).put("signals", JSONArray(it.signals)) })
 
     companion object {
         internal fun fromResult(result: Recommendation): RecommendationSnapshot? {
             if (result.items.isEmpty()) return null
             return RecommendationSnapshot(
                 result.weather, result.weather.condition, result.items.toList(),
-                result.reasons.toList(), result.reasons.map(::reasonLabel), result.comfort
+                result.reasons.toList(), result.reasons.map(::reasonLabel), result.comfort, result.forecast
             )
         }
 
@@ -80,7 +82,8 @@ data class RecommendationSnapshot(
                 },
                 List(codes.length(), codes::getString),
                 List(explanations.length(), explanations::getString),
-                RecommendationMapper.parseComfort(data.optJSONObject("comfort"))
+                RecommendationMapper.parseComfort(data.optJSONObject("comfort")),
+                RecommendationMapper.parseForecast(data.optJSONObject("forecast"))
             )
         }
     }

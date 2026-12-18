@@ -1,0 +1,52 @@
+{
+  "outcome": "response",
+  "handler_status": 200,
+  "response": {
+    "status": "success",
+    "item_ids": [
+      "b1-sweater",
+      "b1-trousers",
+      "b1-shoes",
+      "b1-jacket"
+    ],
+    "reason_codes": [
+      "weather",
+      "purpose",
+      "layering"
+    ],
+    "weather": {
+      "place": "Львів",
+      "source": "WeatherAPI.com",
+      "local_time": "2026-12-18T12:00",
+      "temperature_c": 14.0,
+      "weather_code": 3,
+      "stale": false,
+      "feels_like_c": 13.0,
+      "wind_kph": 8.0,
+      "precip_mm": 0.0
+    },
+    "comfort": {
+      "issues": [],
+      "adjusted": false
+    },
+    "forecast": {
+      "mode": "forecast",
+      "signals": []
+    }
+  },
+  "elapsed_ms": 1134.577,
+  "groq": {
+    "parameters": {
+      "model": "qwen/qwen3.8-27b",
+      "temperature": 0.1,
+      "max_completion_tokens": 500,
+      "response_format": {
+        "type": "json_object"
+      },
+      "reasoning_effort": "none"
+    },
+    "message_sha256": "d55aae0b854e6587731a96070b16c57d269266a341769c6733801a2dab6289e9",
+    "content": "{\n  \"status\": \"success\",\n  \"item_ids\": [\n    \"b1-sweater\",\n    \"b1-trousers\",\n    \"b1-shoes\",\n    \"b1-jacket\"\n  ],\n  \"reason_codes\": [\n    \"weather\",\n    \"purpose\",\n    \"layering\"\n  ]\n}",
+    "finish_reason": "stop"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "outcome": "response",
+  "handler_status": 200,
+  "response": {
+    "status": "success",
+    "item_ids": [
+      "b5-sweater",
+      "b5-pants",
+      "b5-trainers",
+      "b5-jacket"
+    ],
+    "reason_codes": [
+      "purpose",
+      "layering"
+    ],
+    "weather": {
+      "place": "Дніпро",
+      "source": "WeatherAPI.com",
+      "local_time": "2026-12-18T12:00",
+      "temperature_c": 0.0,
+      "weather_code": 3,
+      "stale": false,
+      "feels_like_c": -4.0,
+      "wind_kph": 12.0,
+      "precip_mm": 0.0
+    },
+    "comfort": {
+      "issues": [
+        "warm_shoes",
+        "warm_outerwear",
+        "whole_outfit_cold"
+      ],
+      "adjusted": false
+    }
+  },
+  "elapsed_ms": 388.767,
+  "groq": {
+    "parameters": {
+      "model": "qwen/qwen3.8-27b",
+      "temperature": 0.1,
+      "max_completion_tokens": 500,
+      "response_format": {
+        "type": "json_object"
+      },
+      "reasoning_effort": "none"
+    },
+    "message_sha256": "ea2572938ac8577dc84600a33dd97366660754d0c2c5ca3897b857fbe33be520",
+    "content": "{\n  \"status\": \"success\",\n  \"item_ids\": [\n    \"b5-sweater\",\n    \"b5-pants\",\n    \"b5-trainers\",\n    \"b5-jacket\"\n  ],\n  \"reason_codes\": [\n    \"weather\",\n    \"purpose\",\n    \"layering\"\n  ]\n}",
+    "finish_reason": "stop"
+  }
+}

@@ -11,7 +11,7 @@ flowchart LR
     Repo <-->|Remote: Retrofit / JSON| API[FastAPI / Pydantic]
     Repo -->|Fake: Debug| Demo[Синтетичні дані]
     API <--> Geo[Open-Meteo: пошук міста]
-    API <--> Weather[WeatherAPI.com: поточна погода]
+    API <--> Weather[WeatherAPI.com: поточна погода та двогодинний прогноз]
     API <--> AI[Groq: підбір ID]
     Style[Датовані модні орієнтири] --> API
 ```

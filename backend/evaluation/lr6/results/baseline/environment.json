@@ -1,0 +1,14 @@
+{
+  "sha": "b53fbd56da950b2d290ad559244dae78155b0fb8",
+  "python": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+  "fixture_sha256": "3bfd8f8b22d52ab458c5b9c25e175ad3b25efe1809fa39734c13a56d6361b6c2",
+  "dataset_decision": "User authorized new synthetic LR6 cases; no teacher approval.",
+  "transport": "local FastAPI handler, no HTTP transport; fixed weather, real Groq",
+  "deadline_s": 45,
+  "versions": {
+    "fastapi": "0.141.1",
+    "pydantic": "2.13.5",
+    "requests": "2.34.2",
+    "uvicorn": "0.54.0"
+  }
+}

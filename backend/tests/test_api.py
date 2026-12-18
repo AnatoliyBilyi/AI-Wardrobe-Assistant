@@ -13,6 +13,9 @@ from backend.tests.test_services import INPUT, WEATHER, ai_response, outfit_json
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
+        forecast = patch("backend.services.get_forecast", return_value=())
+        forecast.start()
+        self.addCleanup(forecast.stop)
 
     def tearDown(self):
         self.client.close()
@@ -138,6 +141,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.json(), {
             "status": "no_suitable_outfit", "item_ids": [], "reason_codes": [], "weather": WEATHER.model_dump(),
             "comfort": {"issues": ["incomplete_outfit", "warm_shoes"], "adjusted": False},
+            "forecast": {"mode": "current_only", "signals": []},
         })
         groq.assert_not_called()
 
