@@ -1,0 +1,68 @@
+{
+  "utc": "2026-12-18T19:01:24.621370+00:00",
+  "source": "public Render API",
+  "health": 200,
+  "schema": 200,
+  "locations": 200,
+  "selected_search_match": {
+    "name": "Миколаїв",
+    "latitude": 49.5255,
+    "longitude": 23.9779,
+    "region": "Львівська Область, Stryys’ka Mis’krada",
+    "country": "Україна"
+  },
+  "weather": {
+    "http": 200,
+    "body": {
+      "place": "Миколаїв",
+      "source": "WeatherAPI.com",
+      "local_time": "2026-12-18T21:00",
+      "time_zone": "Europe/Kyiv",
+      "temperature_c": 1.4,
+      "weather_code": 3,
+      "stale": false,
+      "feels_like_c": -1.7,
+      "wind_kph": 10.4,
+      "precip_mm": 0.0
+    }
+  },
+  "recommendation": {
+    "http": 200,
+    "body": {
+      "status": "success",
+      "item_ids": [
+        "office_sweater",
+        "classic_t",
+        "work_boots",
+        "wool_coat"
+      ],
+      "reason_codes": [
+        "weather",
+        "purpose",
+        "layering"
+      ],
+      "weather": {
+        "place": "Миколаїв",
+        "source": "WeatherAPI.com",
+        "local_time": "2026-12-18T21:00",
+        "time_zone": "Europe/Kyiv",
+        "temperature_c": 1.4,
+        "weather_code": 3,
+        "stale": false,
+        "feels_like_c": -1.7,
+        "wind_kph": 10.4,
+        "precip_mm": 0.0
+      },
+      "comfort": {
+        "issues": [],
+        "adjusted": false,
+        "style_tradeoff": false
+      },
+      "forecast": {
+        "mode": "forecast",
+        "signals": []
+      }
+    },
+    "ids_from_wardrobe": true
+  }
+}
