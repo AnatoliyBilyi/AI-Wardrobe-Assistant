@@ -32,6 +32,7 @@ data class RecommendationSnapshot(
             .put("feelsLike", weather.feelsLike)
             .put("windKph", weather.windKph)
             .put("precipitationMm", weather.precipitationMm)
+            .put("timeZone", weather.timeZone)
             .put("condition", weatherCondition))
         .put("items", JSONArray(items.map { item ->
             JSONObject()
@@ -44,7 +45,10 @@ data class RecommendationSnapshot(
         }))
         .put("reasonCodes", JSONArray(reasonCodes))
         .put("explanations", JSONArray(explanations))
-        .put("comfort", comfort?.let { JSONObject().put("issues", JSONArray(it.issues)).put("adjusted", it.adjusted) })
+        .put("comfort", comfort?.let {
+            JSONObject().put("issues", JSONArray(it.issues)).put("adjusted", it.adjusted)
+                .put("style_tradeoff", it.styleTradeoff)
+        })
         .put("forecast", forecast?.let { JSONObject().put("mode", it.mode).put("signals", JSONArray(it.signals)) })
 
     companion object {
@@ -70,7 +74,8 @@ data class RecommendationSnapshot(
                     weather.optBoolean("stale", false),
                     weather.optDouble("feelsLike").takeIf { it.isFinite() },
                     weather.optDouble("windKph").takeIf { it.isFinite() },
-                    weather.optDouble("precipitationMm").takeIf { it.isFinite() }),
+                    weather.optDouble("precipitationMm").takeIf { it.isFinite() },
+                    weather.optString("timeZone").takeIf(String::isNotBlank)),
                 weather.getString("condition"),
                 List(items.length()) { index ->
                     val item = items.getJSONObject(index)

@@ -181,19 +181,30 @@ def request_groq(url: str, *, payload: dict, key: str) -> dict:
 
 def find_locations(query: str) -> list[Location]:
     base_url = get_setting("OPEN_METEO_GEOCODING_URL") or DEFAULT_GEOCODING_URL
-    params = {"name": query, "count": 6, "language": "uk", "format": "json"}
+    # The Stryi-area city is indexed under this spelling, while the exact
+    # Cyrillic spelling can return other settlements of the same name.
+    mykolaiv = query.casefold() in {"миколаїв", "mykolaiv", "mykolayiv"}
+    params = {"name": "Mykolayiv" if mykolaiv else query, "count": 6, "language": "uk", "format": "json"}
+    if mykolaiv:
+        params["countryCode"] = "UA"
     result = request_json("weather", base_url, params=params, operation="geocoding")
     try:
-        return [
-            Location(
-                name=entry["name"],
+        locations = []
+        for entry in result.get("results", []):
+            name, region = entry["name"], entry.get("admin1")
+            if mykolaiv and name.casefold() in {"mykolayiv", "mykolaiv", "миколаїв"}:
+                name = "Миколаїв"
+                district = entry.get("admin2")
+                if region and district and len(region) + len(district) + 2 <= 80:
+                    region = f"{region}, {district}"
+            locations.append(Location(
+                name=name,
                 latitude=entry["latitude"],
                 longitude=entry["longitude"],
-                region=entry.get("admin1"),
+                region=region,
                 country=entry.get("country"),
-            )
-            for entry in result.get("results", [])
-        ]
+            ))
+        return locations
     except (KeyError, TypeError, AttributeError, ValidationError):
         logger.warning("weather_payload_error operation=geocoding kind=invalid_schema")
         raise ServiceError(502, "weather_invalid_response") from None
@@ -204,7 +215,7 @@ def find_locations(query: str) -> list[Location]:
 WEATHER_API_TO_WMO = {
     1000: 0, 1003: 2, 1006: 3, 1009: 3,
     1012: 5, 1015: 6, 1018: 7, 1021: 9, 1024: 9, 1027: 9,
-    1030: 45, 1033: 4, 1036: 4, 1039: 4, 1042: 4, 1045: 6, 1048: 6,
+    1030: 5, 1033: 4, 1036: 4, 1039: 4, 1042: 4, 1045: 6, 1048: 6,
     1063: 61, 1066: 71, 1069: 68, 1072: 56, 1087: 17,
     1114: 73, 1117: 75, 1135: 45, 1147: 48,
     1150: 51, 1153: 51, 1168: 56, 1171: 57,
@@ -220,12 +231,12 @@ WEATHER_API_TO_WMO = {
 def fetch_current_weather(location: Location) -> Weather:
     key = get_setting("WEATHER_API_KEY")
     if not key:
-        logger.warning("weather_configuration_error operation=forecast kind=missing_api_key")
+        logger.warning("weather_configuration_error operation=current kind=missing_api_key")
         raise ServiceError(503, "weather_unavailable")
     result = request_json(
         "weather", WEATHER_API_CURRENT_URL,
         params={"q": f"{location.latitude},{location.longitude}", "key": key},
-        operation="forecast",
+        operation="current",
     )
     try:
         current = result["current"]
@@ -237,14 +248,15 @@ def fetch_current_weather(location: Location) -> Weather:
             place=location.name,
             source="WeatherAPI.com",
             local_time=local_time.isoformat(timespec="minutes"),
+            time_zone=result.get("location", {}).get("tz_id"),
             temperature_c=current["temp_c"],
             weather_code=WEATHER_API_TO_WMO[code],
             feels_like_c=current.get("feelslike_c"),
             wind_kph=current.get("wind_kph"),
             precip_mm=current.get("precip_mm"),
         )
-    except (KeyError, TypeError, ValueError):
-        logger.warning("weather_payload_error operation=forecast kind=invalid_schema")
+    except (AttributeError, KeyError, TypeError, ValueError):
+        logger.warning("weather_payload_error operation=current kind=invalid_schema")
         raise ServiceError(502, "weather_invalid_response") from None
 
 
@@ -355,11 +367,14 @@ with item_ids and reason_codes both empty. Do not infer a purpose for unrelated 
 Use only exact IDs from wardrobe. Do not duplicate them or invent garments.
 A complete outfit includes one pair of shoes and either one top plus one bottom or one one_piece.
 Add at most one outerwear item when needed and at most one accessory.
-Prioritize available garments and weather, then purpose and coordinated colors. A trend hint is
-optional and lower priority. Use warmth, weather_code (WMO), and provided use tags. For cold
-conditions prefer warm layers. For running choose activewear and appropriate shoes where available.
-If available items cannot make an appropriate outfit, return status "no_suitable_outfit" with both
-lists empty. Otherwise return status "success", the selected IDs, and one or more distinct codes
+Keep the outfit safe for the coldest, wettest and windiest part of the outing. Among adequately
+protective options, prefer the user's occasion and dress code, then coordinated colors and season.
+For work prefer neutral office or smart-casual layers, trousers and presentable closed shoes when
+available. Avoid running shoes or explicitly sporty pieces for work when a protective alternative
+exists. For running prefer activewear and running shoes. Use tags, warmth and WMO weather code.
+If the wardrobe can form a complete outfit but has no ideal match, return the best available outfit.
+If the wardrobe cannot form a complete outfit, return "no_suitable_outfit" with both lists empty.
+Otherwise return status "success", the selected IDs, and one or more distinct codes
 from weather, purpose, color, layering, trend. Use trend only if a supplied hint matches the outfit.
 Do not return free text, item names, or any unsupported claims."""
 
@@ -380,9 +395,9 @@ def get_outfit(
     candidates = data.wardrobe
     if data.excluded_item_id is not None:
         candidates = [item for item in candidates if item.id != data.excluded_item_id]
-        categories = {item.category for item in candidates}
-        if "shoes" not in categories or not ("one_piece" in categories or {"top", "bottom"} <= categories):
-            return Outfit(status="no_suitable_outfit", item_ids=[], reason_codes=[])
+    categories = {item.category for item in candidates}
+    if "shoes" not in categories or not ("one_piece" in categories or {"top", "bottom"} <= categories):
+        return Outfit(status="no_suitable_outfit", item_ids=[], reason_codes=[])
 
     key = get_groq_api_key()
     if not key:

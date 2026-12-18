@@ -29,10 +29,11 @@ LIGHT = ["tee", "shorts", "sandals"]
 WARM = ["sweater", "winter_pants", "boots", "coat", "hat"]
 
 
-def run(temperature, feels_like, ids, *, wind=0, rain=0, code=3, items=ITEMS, excluded=None):
+def run(temperature, feels_like, ids, *, wind=0, rain=0, code=3, items=ITEMS, excluded=None,
+        purpose="Прогулянка"):
     data = RecommendationRequest(
         location=Location(name="Львів", latitude=49.84, longitude=24.03),
-        purpose="Прогулянка", wardrobe=items, excluded_item_id=excluded,
+        purpose=purpose, wardrobe=items, excluded_item_id=excluded,
     )
     weather = Weather(
         source="WeatherAPI.com", place="Львів", local_time="2026-12-18T12:00",
@@ -43,6 +44,20 @@ def run(temperature, feels_like, ids, *, wind=0, rain=0, code=3, items=ITEMS, ex
 
 
 class ComfortTests(unittest.TestCase):
+    def test_work_prefers_equally_protective_office_shoes(self):
+        footwear = garment("running", "shoes", "warm", "Спортивні черевики")
+        office = garment("office", "shoes", "warm", "Класичні утеплені черевики")
+        base = [item for item in ITEMS if item.id in {"sweater", "winter_pants", "coat"}]
+        initial = ["sweater", "winter_pants", "running", "coat"]
+        result = run(2.5, 2.5, initial, code=45, items=[*base, footwear, office], purpose="Робота")
+        self.assertIn("office", result.item_ids)
+        self.assertNotIn("running", result.item_ids)
+        self.assertFalse(result.comfort.style_tradeoff)
+
+        result = run(2.5, 2.5, initial, code=45, items=[*base, footwear], purpose="Робота")
+        self.assertIn("running", result.item_ids)
+        self.assertTrue(result.comfort.style_tradeoff)
+
     def test_severe_frost_replaces_light_groq_outfit_and_selects_headwear(self):
         result = run(-12, -22, LIGHT)
         self.assertEqual(set(result.item_ids), set(WARM))

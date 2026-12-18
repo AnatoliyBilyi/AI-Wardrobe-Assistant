@@ -86,12 +86,12 @@ internal object RecommendationMapper {
         return Weather(
             response.requiredText("place"), time, temperature, code, source, stale,
             response.optionalNumber("feels_like_c"), response.optionalNumber("wind_kph"),
-            response.optionalNumber("precip_mm")
+            response.optionalNumber("precip_mm"), response.optionalText("time_zone")
         )
     }
 
     fun parseComfort(value: JSONObject?): OutfitComfort? = value?.let {
-        OutfitComfort(it.strings("issues"), it.getBoolean("adjusted"))
+        OutfitComfort(it.strings("issues"), it.getBoolean("adjusted"), it.optBoolean("style_tradeoff"))
     }
 
     fun parseForecast(value: JSONObject?): ForecastInfo? = value?.let {

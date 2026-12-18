@@ -38,6 +38,7 @@ class WardrobeViewModel internal constructor(
     private var recommendationJob: Job? = null
     private var historyReadJob: Job? = null
     private var retryExcludedItemId: String? = null
+    private var backendReadyForLookup = false
 
     var wardrobe by mutableStateOf<LoadState<List<WardrobeItem>>>(LoadState.Loading)
         private set
@@ -62,6 +63,8 @@ class WardrobeViewModel internal constructor(
     var recommendation by mutableStateOf<LoadState<Recommendation>>(LoadState.Idle)
         private set
     var connecting by mutableStateOf(false)
+        private set
+    var lookupConnecting by mutableStateOf(false)
         private set
     var backendCheck by mutableStateOf<LoadState<Unit>>(LoadState.Idle)
         private set
@@ -155,7 +158,10 @@ class WardrobeViewModel internal constructor(
         }
         matches = LoadState.Loading
         lookupJob = viewModelScope.launch {
-            matches = fetch(weatherProvider = WeatherSource.OPEN_METEO.label) { binding.repository.search(input) }
+            matches = fetch(weatherProvider = WeatherSource.OPEN_METEO.label) {
+                ensureBackendForLookup()
+                binding.repository.search(input)
+            }
         }
     }
 
@@ -183,8 +189,17 @@ class WardrobeViewModel internal constructor(
         weather = LoadState.Loading
         weatherJob?.cancel()
         weatherJob = viewModelScope.launch {
-            weather = fetch { binding.repository.weather(selected) }
+            weather = fetch {
+                ensureBackendForLookup()
+                binding.repository.weather(selected)
+            }
         }
+    }
+
+    private suspend fun ensureBackendForLookup() {
+        if (!usesBackend || backendReadyForLookup) return
+        getRecommendation.checkBackend { lookupConnecting = it }
+        backendReadyForLookup = true
     }
 
     fun selectPurpose(selected: Purpose) {
@@ -274,7 +289,6 @@ class WardrobeViewModel internal constructor(
         }
         val requestId = UUID.randomUUID().toString()
         recommendation = LoadState.Loading
-        connecting = usesBackend
         recommendationJob = viewModelScope.launch {
             val result = fetch { getRecommendation(request) { connecting = usesBackend && it } }
             ensureActive()

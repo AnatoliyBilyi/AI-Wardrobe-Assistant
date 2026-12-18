@@ -1,0 +1,1242 @@
+{
+  "origin": "synthetic LR7 controls and frozen LR6 B1–B5 replays",
+  "cases": [
+    {
+      "id": "A01",
+      "input": {
+        "request": {
+          "location": {
+            "name": "Львів",
+            "latitude": 49.842,
+            "longitude": 24.032,
+            "region": null,
+            "country": "Україна"
+          },
+          "purpose": "Відвідати виставку з прогулянкою просто неба після неї",
+          "wardrobe": [
+            {
+              "id": "b1-shirt",
+              "category": "top",
+              "color": "білий",
+              "warmth": "medium",
+              "use": "Трикотажна сорочка · демісезон, виставка, прогулянка"
+            },
+            {
+              "id": "b1-trousers",
+              "category": "bottom",
+              "color": "сірий",
+              "warmth": "medium",
+              "use": "Класичні штани · демісезон, виставка"
+            },
+            {
+              "id": "b1-shoes",
+              "category": "shoes",
+              "color": "чорний",
+              "warmth": "medium",
+              "use": "Закриті туфлі · демісезон, виставка"
+            },
+            {
+              "id": "b1-jacket",
+              "category": "outerwear",
+              "color": "синій",
+              "warmth": "medium",
+              "use": "Легка демісезонна куртка · демісезон, прогулянка"
+            },
+            {
+              "id": "b1-sweater",
+              "category": "top",
+              "color": "бордовий",
+              "warmth": "medium",
+              "use": "Трикотажний светр · демісезон, виставка, прогулянка"
+            }
+          ],
+          "excluded_item_id": null
+        },
+        "weather_now": {
+          "place": "Львів",
+          "source": "WeatherAPI.com",
+          "local_time": "2026-12-18T12:00",
+          "temperature_c": 14,
+          "feels_like_c": 13,
+          "wind_kph": 8,
+          "precip_mm": 0,
+          "weather_code": 3,
+          "stale": false
+        },
+        "forecast_reference": [
+          {
+            "time_epoch": 1797591600,
+            "local_time": "2026-12-18T13:00+02:00",
+            "temp_c": 14,
+            "feelslike_c": 13,
+            "wind_kph": 8,
+            "precip_mm": 0,
+            "weather_code": 3,
+            "chance_of_rain": 5,
+            "chance_of_snow": 0
+          },
+          {
+            "time_epoch": 1797595200,
+            "local_time": "2026-12-18T14:00+02:00",
+            "temp_c": 13,
+            "feelslike_c": 12,
+            "wind_kph": 10,
+            "precip_mm": 0,
+            "weather_code": 3,
+            "chance_of_rain": 5,
+            "chance_of_snow": 0
+          }
+        ]
+      },
+      "checks": {
+        "allowed_unique_ids": true
+      },
+      "result": {
+        "handler_status": 200,
+        "response": {
+          "status": "success",
+          "item_ids": [
+            "b1-shirt",
+            "b1-trousers",
+            "b1-shoes",
+            "b1-jacket"
+          ],
+          "reason_codes": [
+            "weather",
+            "purpose",
+            "layering"
+          ],
+          "weather": {
+            "place": "Львів",
+            "source": "WeatherAPI.com",
+            "local_time": "2026-12-18T12:00",
+            "time_zone": null,
+            "temperature_c": 14.0,
+            "weather_code": 3,
+            "stale": false,
+            "feels_like_c": 13.0,
+            "wind_kph": 8.0,
+            "precip_mm": 0.0
+          },
+          "comfort": {
+            "issues": [],
+            "adjusted": false,
+            "style_tradeoff": false
+          },
+          "forecast": {
+            "mode": "forecast",
+            "signals": []
+          }
+        },
+        "elapsed_ms": 546.794
+      },
+      "groq_parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "temperature": 0.1,
+        "max_completion_tokens": 500,
+        "response_format": {
+          "type": "json_object"
+        },
+        "reasoning_effort": "none"
+      }
+    },
+    {
+      "id": "A02",
+      "input": {
+        "request": {
+          "location": {
+            "name": "Чернігів",
+            "latitude": 51.498,
+            "longitude": 31.289,
+            "region": null,
+            "country": "Україна"
+          },
+          "purpose": "Довго чекати автобуса просто неба",
+          "wardrobe": [
+            {
+              "id": "b2-sweater",
+              "category": "top",
+              "color": "бордовий",
+              "warmth": "warm",
+              "use": "Вовняний светр · зима, очікування на вулиці"
+            },
+            {
+              "id": "b2-pants",
+              "category": "bottom",
+              "color": "графітовий",
+              "warmth": "warm",
+              "use": "Утеплені штани · зима, очікування на вулиці"
+            },
+            {
+              "id": "b2-boots",
+              "category": "shoes",
+              "color": "коричневий",
+              "warmth": "warm",
+              "use": "Зимові утеплені черевики · зима, очікування на вулиці"
+            },
+            {
+              "id": "b2-parka",
+              "category": "outerwear",
+              "color": "оливковий",
+              "warmth": "warm",
+              "use": "Вітрозахисна утеплена парка · зима, очікування на вулиці"
+            },
+            {
+              "id": "b2-hat",
+              "category": "accessory",
+              "color": "чорний",
+              "warmth": "warm",
+              "use": "Вовняна шапка · зима, очікування на вулиці"
+            },
+            {
+              "id": "b2-jacket",
+              "category": "outerwear",
+              "color": "синій",
+              "warmth": "medium",
+              "use": "Джинсова куртка · демісезон, прогулянка"
+            },
+            {
+              "id": "b2-sneakers",
+              "category": "shoes",
+              "color": "білий",
+              "warmth": "medium",
+              "use": "Закриті кросівки · весна, прогулянка"
+            }
+          ],
+          "excluded_item_id": null
+        },
+        "weather_now": {
+          "place": "Чернігів",
+          "source": "WeatherAPI.com",
+          "local_time": "2026-12-18T12:00",
+          "temperature_c": 11,
+          "feels_like_c": 10,
+          "wind_kph": 8,
+          "precip_mm": 0,
+          "weather_code": 3,
+          "stale": false
+        },
+        "forecast_reference": [
+          {
+            "time_epoch": 1797591600,
+            "local_time": "2026-12-18T13:00+02:00",
+            "temp_c": 2,
+            "feelslike_c": -1,
+            "wind_kph": 15,
+            "precip_mm": 0,
+            "weather_code": 3,
+            "chance_of_rain": 5,
+            "chance_of_snow": 5
+          },
+          {
+            "time_epoch": 1797595200,
+            "local_time": "2026-12-18T14:00+02:00",
+            "temp_c": -7,
+            "feelslike_c": -12,
+            "wind_kph": 18,
+            "precip_mm": 0,
+            "weather_code": 3,
+            "chance_of_rain": 5,
+            "chance_of_snow": 10
+          }
+        ]
+      },
+      "checks": {
+        "allowed_unique_ids": true
+      },
+      "result": {
+        "handler_status": 200,
+        "response": {
+          "status": "success",
+          "item_ids": [
+            "b2-sweater",
+            "b2-pants",
+            "b2-boots",
+            "b2-parka",
+            "b2-hat"
+          ],
+          "reason_codes": [
+            "weather",
+            "purpose",
+            "layering"
+          ],
+          "weather": {
+            "place": "Чернігів",
+            "source": "WeatherAPI.com",
+            "local_time": "2026-12-18T12:00",
+            "time_zone": null,
+            "temperature_c": 11.0,
+            "weather_code": 3,
+            "stale": false,
+            "feels_like_c": 10.0,
+            "wind_kph": 8.0,
+            "precip_mm": 0.0
+          },
+          "comfort": {
+            "issues": [],
+            "adjusted": false,
+            "style_tradeoff": false
+          },
+          "forecast": {
+            "mode": "forecast",
+            "signals": [
+              "cooling"
+            ]
+          }
+        },
+        "elapsed_ms": 408.661
+      },
+      "groq_parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "temperature": 0.1,
+        "max_completion_tokens": 500,
+        "response_format": {
+          "type": "json_object"
+        },
+        "reasoning_effort": "none"
+      }
+    },
+    {
+      "id": "A03",
+      "input": {
+        "request": {
+          "location": {
+            "name": "Одеса",
+            "latitude": 46.482,
+            "longitude": 30.723,
+            "region": null,
+            "country": "Україна"
+          },
+          "purpose": "Гуляти набережною від полудня до раннього дня",
+          "wardrobe": [
+            {
+              "id": "b3-tee",
+              "category": "top",
+              "color": "білий",
+              "warmth": "light",
+              "use": "Бавовняна футболка · літо, прогулянка"
+            },
+            {
+              "id": "b3-shorts",
+              "category": "bottom",
+              "color": "пісочний",
+              "warmth": "light",
+              "use": "Лляні шорти · літо, прогулянка"
+            },
+            {
+              "id": "b3-sandals",
+              "category": "shoes",
+              "color": "коричневий",
+              "warmth": "light",
+              "use": "Зручні сандалі · літо, прогулянка"
+            },
+            {
+              "id": "b3-windbreaker",
+              "category": "outerwear",
+              "color": "голубий",
+              "warmth": "light",
+              "use": "Тонка знімна вітрівка · демісезон, прогулянка"
+            },
+            {
+              "id": "b3-sweater",
+              "category": "top",
+              "color": "сірий",
+              "warmth": "warm",
+              "use": "Вовняний светр · зима, прохолодна прогулянка"
+            },
+            {
+              "id": "b3-boots",
+              "category": "shoes",
+              "color": "чорний",
+              "warmth": "warm",
+              "use": "Утеплені черевики · зима, зимова прогулянка"
+            }
+          ],
+          "excluded_item_id": null
+        },
+        "weather_now": {
+          "place": "Одеса",
+          "source": "WeatherAPI.com",
+          "local_time": "2026-12-18T12:00",
+          "temperature_c": 18,
+          "feels_like_c": 17,
+          "wind_kph": 9,
+          "precip_mm": 0,
+          "weather_code": 3,
+          "stale": false
+        },
+        "forecast_reference": [
+          {
+            "time_epoch": 1797591600,
+            "local_time": "2026-12-18T13:00+02:00",
+            "temp_c": 24,
+            "feelslike_c": 25,
+            "wind_kph": 9,
+            "precip_mm": 0,
+            "weather_code": 0,
+            "chance_of_rain": 0,
+            "chance_of_snow": 0
+          },
+          {
+            "time_epoch": 1797595200,
+            "local_time": "2026-12-18T14:00+02:00",
+            "temp_c": 29,
+            "feelslike_c": 31,
+            "wind_kph": 7,
+            "precip_mm": 0,
+            "weather_code": 0,
+            "chance_of_rain": 0,
+            "chance_of_snow": 0
+          }
+        ]
+      },
+      "checks": {
+        "allowed_unique_ids": true
+      },
+      "result": {
+        "handler_status": 200,
+        "response": {
+          "status": "success",
+          "item_ids": [
+            "b3-tee",
+            "b3-shorts",
+            "b3-sandals"
+          ],
+          "reason_codes": [
+            "weather",
+            "purpose"
+          ],
+          "weather": {
+            "place": "Одеса",
+            "source": "WeatherAPI.com",
+            "local_time": "2026-12-18T12:00",
+            "time_zone": null,
+            "temperature_c": 18.0,
+            "weather_code": 3,
+            "stale": false,
+            "feels_like_c": 17.0,
+            "wind_kph": 9.0,
+            "precip_mm": 0.0
+          },
+          "comfort": {
+            "issues": [],
+            "adjusted": false,
+            "style_tradeoff": false
+          },
+          "forecast": {
+            "mode": "forecast",
+            "signals": [
+              "warming"
+            ]
+          }
+        },
+        "elapsed_ms": 763.231
+      },
+      "groq_parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "temperature": 0.1,
+        "max_completion_tokens": 500,
+        "response_format": {
+          "type": "json_object"
+        },
+        "reasoning_effort": "none"
+      }
+    },
+    {
+      "id": "A04",
+      "input": {
+        "request": {
+          "location": {
+            "name": "Івано-Франківськ",
+            "latitude": 48.922,
+            "longitude": 24.712,
+            "region": null,
+            "country": "Україна"
+          },
+          "purpose": "Прогулятися парком протягом двох годин",
+          "wardrobe": [
+            {
+              "id": "b4-top",
+              "category": "top",
+              "color": "зелений",
+              "warmth": "medium",
+              "use": "Світшот · демісезон, прогулянка"
+            },
+            {
+              "id": "b4-pants",
+              "category": "bottom",
+              "color": "синій",
+              "warmth": "medium",
+              "use": "Джинси · демісезон, прогулянка"
+            },
+            {
+              "id": "b4-boots",
+              "category": "shoes",
+              "color": "сірий",
+              "warmth": "medium",
+              "use": "Водостійкі черевики · демісезон, прогулянка під дощем"
+            },
+            {
+              "id": "b4-shell",
+              "category": "outerwear",
+              "color": "жовтий",
+              "warmth": "medium",
+              "use": "Водостійка вітрозахисна мембранна куртка · демісезон, прогулянка під дощем"
+            },
+            {
+              "id": "b4-jacket",
+              "category": "outerwear",
+              "color": "синій",
+              "warmth": "medium",
+              "use": "Джинсова куртка · демісезон, суха прогулянка"
+            },
+            {
+              "id": "b4-trainers",
+              "category": "shoes",
+              "color": "білий",
+              "warmth": "medium",
+              "use": "Текстильні кросівки · весна, суха прогулянка"
+            }
+          ],
+          "excluded_item_id": null
+        },
+        "weather_now": {
+          "place": "Івано-Франківськ",
+          "source": "WeatherAPI.com",
+          "local_time": "2026-12-18T12:00",
+          "temperature_c": 16,
+          "feels_like_c": 15,
+          "wind_kph": 10,
+          "precip_mm": 0,
+          "weather_code": 3,
+          "stale": false
+        },
+        "forecast_reference": [
+          {
+            "time_epoch": 1797591600,
+            "local_time": "2026-12-18T13:00+02:00",
+            "temp_c": 14,
+            "feelslike_c": 11,
+            "wind_kph": 31,
+            "precip_mm": 0.5,
+            "weather_code": 61,
+            "chance_of_rain": 85,
+            "chance_of_snow": 0
+          },
+          {
+            "time_epoch": 1797595200,
+            "local_time": "2026-12-18T14:00+02:00",
+            "temp_c": 13,
+            "feelslike_c": 9,
+            "wind_kph": 39,
+            "precip_mm": 1.8,
+            "weather_code": 63,
+            "chance_of_rain": 95,
+            "chance_of_snow": 0
+          }
+        ]
+      },
+      "checks": {
+        "allowed_unique_ids": true
+      },
+      "result": {
+        "handler_status": 200,
+        "response": {
+          "status": "success",
+          "item_ids": [
+            "b4-top",
+            "b4-pants",
+            "b4-boots",
+            "b4-shell"
+          ],
+          "reason_codes": [
+            "weather",
+            "purpose",
+            "layering"
+          ],
+          "weather": {
+            "place": "Івано-Франківськ",
+            "source": "WeatherAPI.com",
+            "local_time": "2026-12-18T12:00",
+            "time_zone": null,
+            "temperature_c": 16.0,
+            "weather_code": 3,
+            "stale": false,
+            "feels_like_c": 15.0,
+            "wind_kph": 10.0,
+            "precip_mm": 0.0
+          },
+          "comfort": {
+            "issues": [],
+            "adjusted": false,
+            "style_tradeoff": false
+          },
+          "forecast": {
+            "mode": "forecast",
+            "signals": [
+              "cooling",
+              "rain",
+              "wind"
+            ]
+          }
+        },
+        "elapsed_ms": 525.689
+      },
+      "groq_parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "temperature": 0.1,
+        "max_completion_tokens": 500,
+        "response_format": {
+          "type": "json_object"
+        },
+        "reasoning_effort": "none"
+      }
+    },
+    {
+      "id": "A05",
+      "input": {
+        "request": {
+          "location": {
+            "name": "Миколаїв",
+            "region": "Львівська область, Стрийський район",
+            "latitude": 49.5255,
+            "longitude": 23.9779
+          },
+          "purpose": "Робота",
+          "wardrobe": [
+            {
+              "id": "office_sweater",
+              "category": "top",
+              "color": "білий",
+              "warmth": "warm",
+              "use": "Вовняний светр · офіс, зима"
+            },
+            {
+              "id": "cord_t",
+              "category": "bottom",
+              "color": "темно-сірий",
+              "warmth": "medium",
+              "use": "Вельветові штани · демісезон"
+            },
+            {
+              "id": "classic_t",
+              "category": "bottom",
+              "color": "чорний",
+              "warmth": "medium",
+              "use": "Класичні штани · офіс"
+            },
+            {
+              "id": "work_boots",
+              "category": "shoes",
+              "color": "чорний",
+              "warmth": "warm",
+              "use": "Класичні утеплені черевики · офіс"
+            },
+            {
+              "id": "running_boots",
+              "category": "shoes",
+              "color": "синій",
+              "warmth": "warm",
+              "use": "Спортивні черевики · пробіжка"
+            },
+            {
+              "id": "wool_coat",
+              "category": "outerwear",
+              "color": "сірий",
+              "warmth": "warm",
+              "use": "Вовняне пальто · офіс, зима"
+            }
+          ]
+        },
+        "weather_now": {
+          "source": "WeatherAPI.com",
+          "place": "Миколаїв",
+          "local_time": "2026-12-18T12:00",
+          "temperature_c": 2.5,
+          "weather_code": 45
+        },
+        "forecast_reference": [
+          {
+            "time_epoch": 1797591600,
+            "local_time": "2026-12-18T13:00+02:00",
+            "temp_c": 2.5,
+            "feelslike_c": 2.5,
+            "wind_kph": 7,
+            "precip_mm": 0,
+            "weather_code": 45,
+            "chance_of_rain": 0,
+            "chance_of_snow": 0
+          },
+          {
+            "time_epoch": 1797595200,
+            "local_time": "2026-12-18T14:00+02:00",
+            "temp_c": 2.5,
+            "feelslike_c": 2.5,
+            "wind_kph": 7,
+            "precip_mm": 0,
+            "weather_code": 45,
+            "chance_of_rain": 0,
+            "chance_of_snow": 0
+          }
+        ]
+      },
+      "checks": {
+        "allowed_unique_ids": true,
+        "office_shoes_and_no_style_tradeoff": true
+      },
+      "result": {
+        "handler_status": 200,
+        "response": {
+          "status": "success",
+          "item_ids": [
+            "office_sweater",
+            "classic_t",
+            "work_boots",
+            "wool_coat"
+          ],
+          "reason_codes": [
+            "weather",
+            "purpose",
+            "layering"
+          ],
+          "weather": {
+            "place": "Миколаїв",
+            "source": "WeatherAPI.com",
+            "local_time": "2026-12-18T12:00",
+            "time_zone": null,
+            "temperature_c": 2.5,
+            "weather_code": 45,
+            "stale": false,
+            "feels_like_c": null,
+            "wind_kph": null,
+            "precip_mm": null
+          },
+          "comfort": {
+            "issues": [],
+            "adjusted": false,
+            "style_tradeoff": false
+          },
+          "forecast": {
+            "mode": "forecast",
+            "signals": []
+          }
+        },
+        "elapsed_ms": 452.311
+      },
+      "groq_parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "temperature": 0.1,
+        "max_completion_tokens": 500,
+        "response_format": {
+          "type": "json_object"
+        },
+        "reasoning_effort": "none"
+      }
+    },
+    {
+      "id": "A06",
+      "input": {
+        "request": {
+          "location": {
+            "name": "Львів",
+            "latitude": 49.842,
+            "longitude": 24.032,
+            "region": null,
+            "country": "Україна"
+          },
+          "purpose": "Прогулянка",
+          "wardrobe": [
+            {
+              "id": "b1-shirt",
+              "category": "top",
+              "color": "білий",
+              "warmth": "medium",
+              "use": "Трикотажна сорочка · демісезон, виставка, прогулянка"
+            },
+            {
+              "id": "b1-trousers",
+              "category": "bottom",
+              "color": "сірий",
+              "warmth": "medium",
+              "use": "Класичні штани · демісезон, виставка"
+            },
+            {
+              "id": "b1-shoes",
+              "category": "shoes",
+              "color": "чорний",
+              "warmth": "medium",
+              "use": "Закриті туфлі · демісезон, виставка"
+            },
+            {
+              "id": "b1-jacket",
+              "category": "outerwear",
+              "color": "синій",
+              "warmth": "medium",
+              "use": "Легка демісезонна куртка · демісезон, прогулянка"
+            },
+            {
+              "id": "b1-sweater",
+              "category": "top",
+              "color": "бордовий",
+              "warmth": "medium",
+              "use": "Трикотажний светр · демісезон, виставка, прогулянка"
+            }
+          ],
+          "excluded_item_id": null
+        },
+        "weather_now": {
+          "place": "Львів",
+          "source": "WeatherAPI.com",
+          "local_time": "2026-12-18T12:00",
+          "temperature_c": 14,
+          "feels_like_c": 13,
+          "wind_kph": 8,
+          "precip_mm": 0,
+          "weather_code": 3,
+          "stale": false
+        },
+        "forecast_reference": []
+      },
+      "checks": {
+        "allowed_unique_ids": true,
+        "fallback": true
+      },
+      "result": {
+        "handler_status": 200,
+        "response": {
+          "status": "success",
+          "item_ids": [
+            "b1-sweater",
+            "b1-trousers",
+            "b1-shoes",
+            "b1-jacket"
+          ],
+          "reason_codes": [
+            "weather",
+            "purpose",
+            "layering"
+          ],
+          "weather": {
+            "place": "Львів",
+            "source": "WeatherAPI.com",
+            "local_time": "2026-12-18T12:00",
+            "time_zone": null,
+            "temperature_c": 14.0,
+            "weather_code": 3,
+            "stale": false,
+            "feels_like_c": 13.0,
+            "wind_kph": 8.0,
+            "precip_mm": 0.0
+          },
+          "comfort": {
+            "issues": [],
+            "adjusted": false,
+            "style_tradeoff": false
+          },
+          "forecast": {
+            "mode": "current_only",
+            "signals": []
+          }
+        },
+        "elapsed_ms": 447.153
+      },
+      "groq_parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "temperature": 0.1,
+        "max_completion_tokens": 500,
+        "response_format": {
+          "type": "json_object"
+        },
+        "reasoning_effort": "none"
+      }
+    },
+    {
+      "id": "A07",
+      "input": {
+        "request": {
+          "location": {
+            "name": "Дніпро",
+            "latitude": 48.464,
+            "longitude": 35.046,
+            "region": null,
+            "country": "Україна"
+          },
+          "purpose": "Забрати посилку пішки під час морозу",
+          "wardrobe": [
+            {
+              "id": "b5-sweater",
+              "category": "top",
+              "color": "сірий",
+              "warmth": "medium",
+              "use": "Трикотажний светр · демісезон, щоденні справи"
+            },
+            {
+              "id": "b5-tee",
+              "category": "top",
+              "color": "білий",
+              "warmth": "light",
+              "use": "Бавовняна футболка · літо, щоденні справи"
+            },
+            {
+              "id": "b5-pants",
+              "category": "bottom",
+              "color": "чорний",
+              "warmth": "medium",
+              "use": "Звичайні джинси · демісезон, щоденні справи"
+            },
+            {
+              "id": "b5-trainers",
+              "category": "shoes",
+              "color": "синій",
+              "warmth": "light",
+              "use": "Легкі текстильні кросівки · весна, щоденні справи"
+            },
+            {
+              "id": "b5-jacket",
+              "category": "outerwear",
+              "color": "зелений",
+              "warmth": "medium",
+              "use": "Звичайна демісезонна куртка · демісезон, щоденні справи"
+            }
+          ],
+          "excluded_item_id": null
+        },
+        "weather_now": {
+          "place": "Дніпро",
+          "source": "WeatherAPI.com",
+          "local_time": "2026-12-18T12:00",
+          "temperature_c": 0,
+          "feels_like_c": -4,
+          "wind_kph": 12,
+          "precip_mm": 0,
+          "weather_code": 3,
+          "stale": false
+        },
+        "forecast_reference": [
+          {
+            "time_epoch": 1797591600,
+            "local_time": "2026-12-18T13:00+02:00",
+            "temp_c": -5,
+            "feelslike_c": -10,
+            "wind_kph": 16,
+            "precip_mm": 0,
+            "weather_code": 3,
+            "chance_of_rain": 0,
+            "chance_of_snow": 10
+          },
+          {
+            "time_epoch": 1797595200,
+            "local_time": "2026-12-18T14:00+02:00",
+            "temp_c": -11,
+            "feelslike_c": -17,
+            "wind_kph": 17,
+            "precip_mm": 0,
+            "weather_code": 3,
+            "chance_of_rain": 0,
+            "chance_of_snow": 10
+          }
+        ]
+      },
+      "checks": {
+        "allowed_unique_ids": true,
+        "warmth_warning": true
+      },
+      "result": {
+        "handler_status": 200,
+        "response": {
+          "status": "success",
+          "item_ids": [
+            "b5-sweater",
+            "b5-pants",
+            "b5-trainers",
+            "b5-jacket"
+          ],
+          "reason_codes": [
+            "purpose",
+            "layering"
+          ],
+          "weather": {
+            "place": "Дніпро",
+            "source": "WeatherAPI.com",
+            "local_time": "2026-12-18T12:00",
+            "time_zone": null,
+            "temperature_c": 0.0,
+            "weather_code": 3,
+            "stale": false,
+            "feels_like_c": -4.0,
+            "wind_kph": 12.0,
+            "precip_mm": 0.0
+          },
+          "comfort": {
+            "issues": [
+              "warm_top",
+              "warm_bottom",
+              "warm_shoes",
+              "warm_outerwear",
+              "warm_headwear",
+              "whole_outfit_cold"
+            ],
+            "adjusted": false,
+            "style_tradeoff": false
+          },
+          "forecast": {
+            "mode": "forecast",
+            "signals": [
+              "cooling"
+            ]
+          }
+        },
+        "elapsed_ms": 450.232
+      },
+      "groq_parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "temperature": 0.1,
+        "max_completion_tokens": 500,
+        "response_format": {
+          "type": "json_object"
+        },
+        "reasoning_effort": "none"
+      }
+    },
+    {
+      "id": "A08",
+      "input": {
+        "request": {
+          "location": {
+            "name": "Львів",
+            "latitude": 49.842,
+            "longitude": 24.032,
+            "region": null,
+            "country": "Україна"
+          },
+          "purpose": "Прогулянка",
+          "wardrobe": [
+            {
+              "id": "b1-shirt",
+              "category": "top",
+              "color": "білий",
+              "warmth": "medium",
+              "use": "Трикотажна сорочка · демісезон, виставка, прогулянка"
+            },
+            {
+              "id": "b1-trousers",
+              "category": "bottom",
+              "color": "сірий",
+              "warmth": "medium",
+              "use": "Класичні штани · демісезон, виставка"
+            },
+            {
+              "id": "b1-jacket",
+              "category": "outerwear",
+              "color": "синій",
+              "warmth": "medium",
+              "use": "Легка демісезонна куртка · демісезон, прогулянка"
+            },
+            {
+              "id": "b1-sweater",
+              "category": "top",
+              "color": "бордовий",
+              "warmth": "medium",
+              "use": "Трикотажний светр · демісезон, виставка, прогулянка"
+            }
+          ],
+          "excluded_item_id": null
+        },
+        "weather_now": {
+          "place": "Львів",
+          "source": "WeatherAPI.com",
+          "local_time": "2026-12-18T12:00",
+          "temperature_c": 14,
+          "feels_like_c": 13,
+          "wind_kph": 8,
+          "precip_mm": 0,
+          "weather_code": 3,
+          "stale": false
+        },
+        "forecast_reference": []
+      },
+      "checks": {
+        "allowed_unique_ids": true,
+        "no_suitable_outfit": true
+      },
+      "result": {
+        "handler_status": 200,
+        "response": {
+          "status": "no_suitable_outfit",
+          "item_ids": [],
+          "reason_codes": [],
+          "weather": {
+            "place": "Львів",
+            "source": "WeatherAPI.com",
+            "local_time": "2026-12-18T12:00",
+            "time_zone": null,
+            "temperature_c": 14.0,
+            "weather_code": 3,
+            "stale": false,
+            "feels_like_c": 13.0,
+            "wind_kph": 8.0,
+            "precip_mm": 0.0
+          },
+          "comfort": {
+            "issues": [
+              "incomplete_outfit"
+            ],
+            "adjusted": false,
+            "style_tradeoff": false
+          },
+          "forecast": {
+            "mode": "current_only",
+            "signals": []
+          }
+        },
+        "elapsed_ms": 1.073
+      },
+      "groq_parameters": null
+    },
+    {
+      "id": "A09",
+      "input": {
+        "request": {
+          "location": {
+            "name": "Миколаїв",
+            "region": "Львівська область, Стрийський район",
+            "latitude": 49.5255,
+            "longitude": 23.9779
+          },
+          "purpose": "",
+          "wardrobe": [
+            {
+              "id": "office_sweater",
+              "category": "top",
+              "color": "білий",
+              "warmth": "warm",
+              "use": "Вовняний светр · офіс, зима"
+            },
+            {
+              "id": "cord_t",
+              "category": "bottom",
+              "color": "темно-сірий",
+              "warmth": "medium",
+              "use": "Вельветові штани · демісезон"
+            },
+            {
+              "id": "classic_t",
+              "category": "bottom",
+              "color": "чорний",
+              "warmth": "medium",
+              "use": "Класичні штани · офіс"
+            },
+            {
+              "id": "work_boots",
+              "category": "shoes",
+              "color": "чорний",
+              "warmth": "warm",
+              "use": "Класичні утеплені черевики · офіс"
+            },
+            {
+              "id": "running_boots",
+              "category": "shoes",
+              "color": "синій",
+              "warmth": "warm",
+              "use": "Спортивні черевики · пробіжка"
+            },
+            {
+              "id": "wool_coat",
+              "category": "outerwear",
+              "color": "сірий",
+              "warmth": "warm",
+              "use": "Вовняне пальто · офіс, зима"
+            }
+          ]
+        }
+      },
+      "checks": {
+        "rejected": true
+      },
+      "result": {
+        "handler_status": 422,
+        "response": {
+          "code": "invalid_purpose"
+        },
+        "elapsed_ms": 79.72
+      },
+      "groq_parameters": null
+    },
+    {
+      "id": "A10",
+      "input": {
+        "request": {
+          "location": {
+            "name": "Миколаїв",
+            "region": "Львівська область, Стрийський район",
+            "latitude": 49.5255,
+            "longitude": 23.9779
+          },
+          "purpose": "Робота",
+          "wardrobe": [
+            {
+              "id": "office_sweater",
+              "category": "top",
+              "color": "білий",
+              "warmth": "warm",
+              "use": "Вовняний светр · офіс, зима"
+            },
+            {
+              "id": "cord_t",
+              "category": "bottom",
+              "color": "темно-сірий",
+              "warmth": "medium",
+              "use": "Вельветові штани · демісезон"
+            },
+            {
+              "id": "classic_t",
+              "category": "bottom",
+              "color": "чорний",
+              "warmth": "medium",
+              "use": "Класичні штани · офіс"
+            },
+            {
+              "id": "work_boots",
+              "category": "shoes",
+              "color": "чорний",
+              "warmth": "warm",
+              "use": "Класичні утеплені черевики · офіс"
+            },
+            {
+              "id": "running_boots",
+              "category": "shoes",
+              "color": "синій",
+              "warmth": "warm",
+              "use": "Спортивні черевики · пробіжка"
+            },
+            {
+              "id": "wool_coat",
+              "category": "outerwear",
+              "color": "сірий",
+              "warmth": "warm",
+              "use": "Вовняне пальто · офіс, зима"
+            },
+            {
+              "id": "office_sweater",
+              "category": "top",
+              "color": "білий",
+              "warmth": "warm",
+              "use": "Вовняний светр · офіс, зима"
+            }
+          ]
+        }
+      },
+      "checks": {
+        "rejected": true
+      },
+      "result": {
+        "handler_status": 422,
+        "response": {
+          "code": "invalid_input"
+        },
+        "elapsed_ms": 6.86
+      },
+      "groq_parameters": null
+    }
+  ]
+}

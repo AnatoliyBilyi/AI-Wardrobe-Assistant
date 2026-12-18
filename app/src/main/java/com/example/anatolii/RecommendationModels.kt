@@ -27,10 +27,13 @@ data class Weather(
     val stale: Boolean = false,
     val feelsLike: Double? = null,
     val windKph: Double? = null,
-    val precipitationMm: Double? = null
+    val precipitationMm: Double? = null,
+    val timeZone: String? = null
 ) {
     val condition: String get() = checkNotNull(weatherCondition(code))
     val sourceLabel: String get() = if (stale) "${source.label} · з кешу" else source.label
+    val updatedLabel: String
+        get() = "Оновлено ${localTime.replace('T', ' ')} (${timeZone ?: "місцевий час"})"
 }
 
 internal fun weatherCondition(code: Int): String? = when (code) {
@@ -54,7 +57,7 @@ internal fun weatherCondition(code: Int): String? = when (code) {
     else -> null
 }
 
-data class OutfitComfort(val issues: List<String>, val adjusted: Boolean)
+data class OutfitComfort(val issues: List<String>, val adjusted: Boolean, val styleTradeoff: Boolean = false)
 
 data class ForecastInfo(val mode: String, val signals: List<String>)
 

@@ -94,7 +94,7 @@ class ProviderTests(unittest.TestCase):
             with self.assertRaises(services.ServiceError) as failure:
                 services.fetch_current_weather(LOCATION)
         self.assertEqual((502, "weather_invalid_response"), (failure.exception.status, failure.exception.code))
-        self.assertIn("operation=forecast kind=invalid_json_or_size", log.output[0])
+        self.assertIn("operation=current kind=invalid_json_or_size", log.output[0])
         self.assertNotIn("private", log.output[0])
 
     def test_weather_does_not_retry_after_the_timeout_budget_is_used(self):

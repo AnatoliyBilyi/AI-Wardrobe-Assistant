@@ -54,6 +54,7 @@ class Weather(StrictModel):
     place: ShortText
     source: Literal["Open-Meteo", "WeatherAPI.com"] = "Open-Meteo"
     local_time: Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")]
+    time_zone: ShortText | None = None
     temperature_c: float = Field(ge=-100, le=70, strict=True)
     weather_code: WeatherCode
     stale: bool = False
@@ -88,6 +89,7 @@ ComfortIssue = Literal[
 class Comfort(StrictModel):
     issues: list[ComfortIssue]
     adjusted: bool
+    style_tradeoff: bool = False
 
 
 ForecastSignal = Literal["cooling", "warming", "rain", "snow", "wind", "removable_layer"]

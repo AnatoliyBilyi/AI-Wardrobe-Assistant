@@ -140,7 +140,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {
             "status": "no_suitable_outfit", "item_ids": [], "reason_codes": [], "weather": WEATHER.model_dump(),
-            "comfort": {"issues": ["incomplete_outfit", "warm_shoes"], "adjusted": False},
+            "comfort": {"issues": ["incomplete_outfit", "warm_shoes"], "adjusted": False, "style_tradeoff": False},
             "forecast": {"mode": "current_only", "signals": []},
         })
         groq.assert_not_called()

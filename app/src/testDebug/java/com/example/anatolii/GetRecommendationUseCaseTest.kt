@@ -82,7 +82,7 @@ class GetRecommendationUseCaseTest {
         val failure = runCatching { useCase(request, states::add) }.exceptionOrNull() as RecommendationFailure
 
         assertEquals(RecommendationError.NETWORK_UNAVAILABLE, failure.error)
-        assertEquals(listOf(true, false, true, false), states)
+        assertEquals(listOf(false, false), states)
         assertEquals(listOf("health", "recommend:boots", "health", "recommend:boots"), commands)
     }
 

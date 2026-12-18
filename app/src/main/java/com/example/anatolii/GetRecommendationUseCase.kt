@@ -1,6 +1,8 @@
 package com.example.anatolii
 
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 internal class GetRecommendationUseCase(private val repository: RecommendationRepository) {
     fun prepare(
@@ -21,23 +23,37 @@ internal class GetRecommendationUseCase(private val repository: RecommendationRe
 
     suspend fun checkBackend() = retryBackendRead(3) { repository.checkBackend() }
 
+    suspend fun checkBackend(onConnecting: (Boolean) -> Unit) =
+        awaitBackend(onConnecting) { checkBackend() }
+
     suspend operator fun invoke(
         request: RecommendationRequest,
         onConnecting: (Boolean) -> Unit = {}
     ): Recommendation {
-        onConnecting(true)
-        checkBackend()
-        onConnecting(false)
+        checkBackend(onConnecting)
         return try {
             repository.recommend(request)
         } catch (failure: RecommendationFailure) {
             if (!failure.connectionFailedBeforeSend) throw failure
             // A failure after sending the POST could already have triggered an AI request.
-            onConnecting(true)
-            delay(650)
-            repository.checkBackend()
-            onConnecting(false)
+            awaitBackend(onConnecting) {
+                delay(650)
+                repository.checkBackend()
+            }
             repository.recommend(request)
+        }
+    }
+
+    private suspend fun awaitBackend(onConnecting: (Boolean) -> Unit, check: suspend () -> Unit) = coroutineScope {
+        val notice = launch {
+            delay(1_500)
+            onConnecting(true)
+        }
+        try {
+            check()
+        } finally {
+            notice.cancel()
+            onConnecting(false)
         }
     }
 }

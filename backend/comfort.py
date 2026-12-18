@@ -10,6 +10,8 @@ RAIN_PROTECTION = ("водостій", "водонепроник", "непром
 WIND_PROTECTION = (*RAIN_PROTECTION, "вітрів", "вітрозахис", "парка", "пухов")
 HEADWEAR = ("шапк", "балаклав", "берет", "вушанк")
 SUMMER_CUT = ("футболк", "майка", "шорти", "бермуди", "сандал", "босоніж")
+OFFICE_STYLE = ("офіс", "ділов", "класич", "smart casual")
+SPORT_STYLE = ("бігов", "пробіжк", "спортив", "тренуван")
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,15 @@ def describes(item: WardrobeItem | None, terms: tuple[str, ...]) -> bool:
     return item is not None and any(term in (item.use or "").casefold() for term in terms)
 
 
+def work_style_cost(item: WardrobeItem, work: bool) -> int:
+    if not work:
+        return 0
+    description = (item.use or "").casefold()
+    if any(term in description for term in OFFICE_STYLE):
+        return 0
+    return 2 if any(term in description for term in SPORT_STYLE) else 1
+
+
 def insulation(item: WardrobeItem | None) -> int:
     if item is None:
         return 0
@@ -128,7 +139,7 @@ def assess(items: list[WardrobeItem], conditions: Conditions) -> list[ComfortIss
 
 
 def closest_outfit(
-    items: list[WardrobeItem], conditions: Conditions, preferred: set[str]
+    items: list[WardrobeItem], conditions: Conditions, preferred: set[str], work: bool = False
 ) -> list[WardrobeItem]:
     def choose(category: str, slot: str, options: list[WardrobeItem]) -> WardrobeItem | None:
         def rank(item: WardrobeItem):
@@ -137,11 +148,12 @@ def closest_outfit(
                 conditions.wet and slot in {"shoes", "outerwear"} and not describes(item, RAIN_PROTECTION)
             ) + int(conditions.windy and slot == "outerwear" and not describes(item, WIND_PROTECTION))
             warmth_cost = max(0, conditions.minimum(slot) - warmth)
+            style_cost = work_style_cost(item, work)
             if conditions.hot:
-                return warmth + protection_cost, warmth, item.id not in preferred
+                return warmth + protection_cost, style_cost, item.id not in preferred
             if conditions.temperature <= 0:
-                return warmth_cost, protection_cost, -warmth, item.id not in preferred
-            return warmth_cost + protection_cost, item.id not in preferred, warmth
+                return warmth_cost, protection_cost, style_cost, -warmth, item.id not in preferred
+            return warmth_cost + protection_cost, style_cost, item.id not in preferred, warmth
         return min((item for item in options if item.category == category), key=rank, default=None)
 
     top = choose("top", "top", items)
@@ -157,7 +169,11 @@ def closest_outfit(
     if not bases:
         return [item for item in (top or one_piece, bottom, shoes, outer, headwear) if item is not None]
     options = [[item for item in (*base, shoes, outer, headwear) if item is not None] for base in bases]
-    return min(options, key=lambda option: (len(assess(option, conditions)), -len(preferred & {item.id for item in option})))
+    return min(options, key=lambda option: (
+        len(assess(option, conditions)),
+        sum(work_style_cost(item, work) == 2 for item in option),
+        -len(preferred & {item.id for item in option}),
+    ))
 
 
 def discomfort_score(issues: list[ComfortIssue], items: list[WardrobeItem], conditions: Conditions) -> tuple[int, int]:
@@ -175,15 +191,21 @@ def check_comfort(
     if hours:
         conditions = conditions.with_forecast(hours)
     issues = assess(selected, conditions)
+    work = data.purpose.casefold() == "робота" or any(
+        term in data.purpose.casefold() for term in ("офіс", "ділова зустріч", "на роботу")
+    )
+    style_tradeoff = sum(work_style_cost(item, work) == 2 for item in selected)
     adjusted = False
-    if issues:
-        closest = closest_outfit(candidates, conditions, set(proposed.item_ids))
+    if issues or style_tradeoff:
+        closest = closest_outfit(candidates, conditions, set(proposed.item_ids), work)
         alternatives = assess(closest, conditions)
+        alternative_tradeoff = sum(work_style_cost(item, work) == 2 for item in closest)
         if "incomplete_outfit" not in alternatives and (
             (selected and discomfort_score(alternatives, closest, conditions) < discomfort_score(issues, selected, conditions))
-            or (not selected and (alternatives or hours))
+            or (style_tradeoff > alternative_tradeoff and set(alternatives) <= set(issues))
+            or not selected
         ):
-            selected, issues, adjusted = closest, alternatives, True
+            selected, issues, style_tradeoff, adjusted = closest, alternatives, alternative_tradeoff, True
         elif not selected:
             issues = alternatives if "incomplete_outfit" in alternatives else []
     reasons = list(proposed.reason_codes) if not adjusted else ([] if issues else ["weather"])
@@ -199,6 +221,6 @@ def check_comfort(
     return Recommendation(
         weather=weather, status="success" if selected else "no_suitable_outfit",
         item_ids=[item.id for item in selected], reason_codes=reasons,
-        comfort=Comfort(issues=issues, adjusted=adjusted),
+        comfort=Comfort(issues=issues, adjusted=adjusted, style_tradeoff=bool(style_tradeoff)),
         forecast=ForecastSummary(mode="forecast" if hours else "current_only", signals=signals),
     )
