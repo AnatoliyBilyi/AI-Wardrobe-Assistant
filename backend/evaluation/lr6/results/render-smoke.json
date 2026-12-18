@@ -1,0 +1,132 @@
+{
+  "source": "public Render HTTPS",
+  "service": "https://ai-wardrobe-assistant-fi8y.onrender.com",
+  "implementation_commit": "deb15c6c054987ba2a699313d3f7775723c83188",
+  "verification_utc": "2026-12-18T08:59:52Z",
+  "sha_verification": "The dashboard deployment is operationally separate; public OpenAPI confirms forecast capability rather than an exact deployed SHA.",
+  "health": {
+    "status": 200,
+    "body": {
+      "status": "ok"
+    }
+  },
+  "locations": {
+    "status": 200,
+    "selected": {
+      "name": "Івано-Франківськ",
+      "latitude": 48.92312,
+      "longitude": 24.71248,
+      "region": "Івано-Франківська область",
+      "country": "Україна"
+    }
+  },
+  "weather": {
+    "status": 200,
+    "body": {
+      "place": "Івано-Франківськ",
+      "source": "WeatherAPI.com",
+      "local_time": "2026-12-18T10:45",
+      "temperature_c": 0.3,
+      "weather_code": 45,
+      "stale": false,
+      "feels_like_c": -2.6,
+      "wind_kph": 8.6,
+      "precip_mm": 0.0
+    }
+  },
+  "recommendation": {
+    "status": 200,
+    "elapsed_ms": 886,
+    "request": {
+      "location": {
+        "name": "Івано-Франківськ",
+        "latitude": 48.92312,
+        "longitude": 24.71248,
+        "region": "Івано-Франківська область",
+        "country": "Україна"
+      },
+      "purpose": "Прогулятися парком протягом двох годин",
+      "wardrobe": [
+        {
+          "id": "b4-top",
+          "category": "top",
+          "color": "зелений",
+          "warmth": "medium",
+          "use": "Світшот · демісезон, прогулянка"
+        },
+        {
+          "id": "b4-pants",
+          "category": "bottom",
+          "color": "синій",
+          "warmth": "medium",
+          "use": "Джинси · демісезон, прогулянка"
+        },
+        {
+          "id": "b4-boots",
+          "category": "shoes",
+          "color": "сірий",
+          "warmth": "medium",
+          "use": "Водостійкі черевики · демісезон, прогулянка під дощем"
+        },
+        {
+          "id": "b4-shell",
+          "category": "outerwear",
+          "color": "жовтий",
+          "warmth": "medium",
+          "use": "Водостійка вітрозахисна мембранна куртка · демісезон, прогулянка під дощем"
+        },
+        {
+          "id": "b4-jacket",
+          "category": "outerwear",
+          "color": "синій",
+          "warmth": "medium",
+          "use": "Джинсова куртка · демісезон, суха прогулянка"
+        },
+        {
+          "id": "b4-trainers",
+          "category": "shoes",
+          "color": "білий",
+          "warmth": "medium",
+          "use": "Текстильні кросівки · весна, суха прогулянка"
+        }
+      ],
+      "excluded_item_id": null
+    },
+    "response": {
+      "status": "success",
+      "item_ids": [
+        "b4-top",
+        "b4-pants",
+        "b4-boots",
+        "b4-shell"
+      ],
+      "reason_codes": [
+        "purpose",
+        "layering"
+      ],
+      "weather": {
+        "place": "Івано-Франківськ",
+        "source": "WeatherAPI.com",
+        "local_time": "2026-12-18T10:45",
+        "temperature_c": 0.3,
+        "weather_code": 45,
+        "stale": false,
+        "feels_like_c": -2.6,
+        "wind_kph": 8.6,
+        "precip_mm": 0.0
+      },
+      "comfort": {
+        "issues": [
+          "warm_shoes",
+          "warm_outerwear",
+          "whole_outfit_cold"
+        ],
+        "adjusted": false
+      },
+      "forecast": {
+        "mode": "forecast",
+        "signals": []
+      }
+    }
+  }
+}

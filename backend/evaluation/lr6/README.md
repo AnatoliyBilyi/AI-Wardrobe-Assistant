@@ -13,6 +13,7 @@
 - [Входи B1–B5](cases.json) та [окремі сценарії прогнозу](forecast-cases.json).
 - [Оцінки за всіма ознаками](paired-results.csv), [перші спроби до](results/baseline/) і [після](results/after/).
 - [Рубрика](../../../docs/impl/ЛР6/baseline-proposal.md) і [план ЛР6](../../../docs/impl/ЛР6/plan.md).
+- [Живий протокол Render після деплою](results/render-smoke.json). Це окремий запит з актуальною погодою, без включення його часу у парну метрику.
 
 ## Відтворення
 
